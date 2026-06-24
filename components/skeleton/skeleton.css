@@ -1,0 +1,159 @@
+/* Skeleton blocks — shimmer inside real page layout classes */
+
+@keyframes sk-shimmer {
+  0% { opacity: 1; }
+  50% { opacity: 0.45; }
+  100% { opacity: 1; }
+}
+
+.sk-block {
+  display: block;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--border-color) 75%, var(--text-secondary));
+  animation: sk-shimmer 1.6s ease-in-out infinite;
+  flex-shrink: 0;
+}
+
+.sk-block--circle {
+  border-radius: 999px;
+}
+
+.sk-block--pill {
+  border-radius: 999px;
+}
+
+.sk-block--icon {
+  border-radius: 10px;
+}
+
+.sk-page-skeleton {
+  pointer-events: none;
+  user-select: none;
+}
+
+.sk-page-skeleton .metric-summary-card__inner .sk-block {
+  max-width: 100%;
+}
+
+.sk-page-skeleton .metric-summary-card__top {
+  align-items: center;
+}
+
+.sk-page-skeleton .metric-summary-card__top .sk-block:first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Greeting row */
+.sk-greeting {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1.25rem 2rem;
+  flex-wrap: wrap;
+  margin-bottom: 1.35rem;
+  padding-bottom: 0.15rem;
+}
+
+.sk-greeting__date-block {
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+}
+
+.sk-greeting__divider {
+  width: 1px;
+  align-self: stretch;
+  min-height: 4.75rem;
+  background: var(--border-color);
+  opacity: 0.9;
+}
+
+/* Revenue trends chart placeholder */
+.sk-revenue-chart {
+  width: 100%;
+  min-height: 240px;
+  border-radius: 10px;
+}
+
+/* Split analytics cards */
+.sk-split-card {
+  min-height: 220px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  padding: 1rem 1.1rem;
+}
+
+.sk-split-card__chart {
+  flex: 1;
+  min-height: 140px;
+  border-radius: 12px;
+}
+
+/* Alerts sidebar */
+.sk-alerts-item {
+  padding: 0.85rem 1rem;
+  border-bottom: 1px solid var(--border-color);
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.sk-alerts-item:last-child {
+  border-bottom: none;
+}
+
+/* Invoice list filters bar */
+.sk-invoice-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.85rem;
+}
+
+/* Table cell blocks */
+.sk-table-cell {
+  display: block;
+  height: 0.85rem;
+}
+
+/* Tasks calendar cells */
+.sk-ta-cell {
+  min-height: 5.5rem;
+  border-radius: 8px;
+  border: 1px solid var(--ta-border-cell, var(--border-color));
+  background: var(--ta-bg-cell, var(--bg-secondary));
+  padding: 0.4rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.sk-ta-cell__num {
+  width: 1.45rem;
+  height: 1.45rem;
+}
+
+.sk-ta-chip {
+  height: 0.65rem;
+  border-radius: 4px;
+}
+
+.sk-ta-event-card {
+  border-radius: 12px;
+  border: 1px solid var(--ta-border, var(--border-color));
+  background: var(--ta-bg-card, var(--bg-secondary));
+  padding: 0.85rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sk-block {
+    animation: none;
+    opacity: 0.65;
+  }
+}

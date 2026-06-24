@@ -644,7 +644,7 @@ p { font-size: 0.9rem; color: var(--text-secondary); margin-bottom: 0.9rem; }
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 0.5rem 1.1rem;
+  padding: 0.85rem 1.1rem;
   border-radius: var(--radius-md);
   font-weight: 600;
   cursor: pointer;
@@ -657,15 +657,13 @@ p { font-size: 0.9rem; color: var(--text-secondary); margin-bottom: 0.9rem; }
 .btn-primary {
   background-color: var(--accent-primary);
   color: white;
-  box-shadow: 0 4px 6px -1px color-mix(in srgb, var(--accent-primary) 35%, transparent),
-    0 2px 4px -2px color-mix(in srgb, var(--accent-primary) 28%, transparent);
+  box-shadow: none;
 }
 
 .btn-primary:hover {
   background-color: var(--accent-hover);
-  transform: translateY(-2px);
-  box-shadow: 0 6px 8px -1px color-mix(in srgb, var(--accent-primary) 42%, transparent),
-    0 4px 6px -2px color-mix(in srgb, var(--accent-primary) 32%, transparent);
+  transform: translateY(-1px);
+  box-shadow: none;
 }
 
 .btn-primary:active {
@@ -763,7 +761,7 @@ th {
   color: var(--text-secondary);
   font-size: 0.85rem;
   text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.02em;
   background-color: var(--bg-primary);
 }
 

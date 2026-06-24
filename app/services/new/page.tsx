@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation';
 import { prisma } from '@/lib/prisma';
 import { requireCurrentContext, scopeFromContext } from '@/lib/auth/tenantScope';
+import { SERVICE_CATEGORIES } from '@/lib/serviceCategories';
 
 async function createService(formData: FormData) {
   'use server';
@@ -14,20 +15,13 @@ async function createService(formData: FormData) {
   const scope = scopeFromContext(context);
 
   await prisma.service.create({
-    data: { name, category, description, price, isHourly, workspaceId: scope.workspaceId }
+    data: { name, category, description, price, isHourly, workspaceId: scope.workspaceId },
   });
 
   redirect('/services?ft_toast=service_added');
 }
 
 export default function NewServicePage() {
-  const categories = [
-    'Software Development', 'Graphic Design', 'Brand Design & Development',
-    'Logo Design', 'Flyer/Banner Design', 'Motion Design (Video Animation)',
-    'Website & Web App Development', 'UI/UX Design', 'Mobile App Design',
-    'Systems Design', 'IT Services', 'Event Planning', 'Other'
-  ];
-
   return (
     <div>
       <div className="mb-8">
@@ -46,15 +40,23 @@ export default function NewServicePage() {
             <label htmlFor="category" className="form-label">Category *</label>
             <select id="category" name="category" className="form-input" required>
               <option value="">Select a category...</option>
-              {categories.map(cat => (
-                <option key={cat} value={cat}>{cat}</option>
+              {SERVICE_CATEGORIES.map((cat) => (
+                <option key={cat} value={cat}>
+                  {cat}
+                </option>
               ))}
             </select>
           </div>
 
           <div className="form-group">
             <label htmlFor="description" className="form-label">Description</label>
-            <textarea id="description" name="description" className="form-input" rows={3} placeholder="Briefly describe what this service entails..."></textarea>
+            <textarea
+              id="description"
+              name="description"
+              className="form-input"
+              rows={3}
+              placeholder="Briefly describe what this service entails..."
+            />
           </div>
 
           <div className="flex gap-4 mb-4">
@@ -72,8 +74,12 @@ export default function NewServicePage() {
           </div>
 
           <div className="flex justify-between mt-8">
-            <a href="/services" className="btn btn-outline" style={{ textDecoration: 'none' }}>Cancel</a>
-            <button type="submit" className="btn btn-primary">Save Service</button>
+            <a href="/services" className="btn btn-outline" style={{ textDecoration: 'none' }}>
+              Cancel
+            </a>
+            <button type="submit" className="btn btn-primary">
+              Save Service
+            </button>
           </div>
         </form>
       </div>

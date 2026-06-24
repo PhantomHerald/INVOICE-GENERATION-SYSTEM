@@ -7,6 +7,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { createPortal } from 'react-dom';
 import {
   AlertTriangle,
   ArrowDown,
@@ -28,6 +29,7 @@ import {
   X,
 } from 'lucide-react';
 import './CreateTaskModal.css';
+import DatePicker from '@/components/ui/DatePicker';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -106,6 +108,204 @@ function fmtDate(iso: string): string {
   const [y, m, d] = iso.split('-').map(Number);
   const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
   return `${months[m - 1]} ${d}, ${y}`;
+}
+
+// ─── Time Picker ──────────────────────────────────────────────────────────────
+
+const TP_HOURS   = [12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] as const;
+const TP_MINUTES = Array.from({ length: 60 }, (_, i) => i) as number[];
+const TP_PERIODS = ['AM', 'PM'] as const;
+type TPeriod = 'AM' | 'PM';
+
+function tpParse(val: string): { h: number; m: number; p: TPeriod } {
+  const [hs = '9', ms = '0'] = (val || '09:00').split(':');
+  const h24 = parseInt(hs, 10) || 9;
+  const m   = Math.min(59, Math.max(0, parseInt(ms, 10) || 0));
+  return { h: h24 % 12 === 0 ? 12 : h24 % 12, m, p: h24 >= 12 ? 'PM' : 'AM' };
+}
+
+function tpFmt24(h: number, m: number, p: TPeriod): string {
+  let h24 = h === 12 ? 0 : h;
+  if (p === 'PM') h24 += 12;
+  return `${String(h24).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+}
+
+const TP_ITEM_H = 36;
+
+function TpCol({
+  items,
+  selected,
+  onSelect,
+  fmt,
+}: {
+  items: readonly (number | string)[];
+  selected: number | string;
+  onSelect: (v: number | string) => void;
+  fmt: (v: number | string) => string;
+}) {
+  const ref      = useRef<HTMLDivElement>(null);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const scrollTo = useCallback((idx: number, smooth = false) => {
+    if (!ref.current) return;
+    if (smooth) {
+      ref.current.scrollTo({ top: idx * TP_ITEM_H, behavior: 'smooth' });
+    } else {
+      ref.current.scrollTop = idx * TP_ITEM_H;
+    }
+  }, []);
+
+  useEffect(() => {
+    const idx = items.findIndex(i => i === selected);
+    if (idx < 0 || !ref.current) return;
+    const expected = idx * TP_ITEM_H;
+    if (Math.abs(ref.current.scrollTop - expected) > 4) scrollTo(idx, false);
+  }, [selected, items, scrollTo]);
+
+  const handleScroll = useCallback(() => {
+    if (timerRef.current) clearTimeout(timerRef.current);
+    timerRef.current = setTimeout(() => {
+      if (!ref.current) return;
+      const idx = Math.round(ref.current.scrollTop / TP_ITEM_H);
+      const clamped = Math.max(0, Math.min(idx, items.length - 1));
+      if (items[clamped] !== undefined && items[clamped] !== selected) onSelect(items[clamped]);
+    }, 80);
+  }, [items, selected, onSelect]);
+
+  return (
+    <div className="ctm-tp__col">
+      <div ref={ref} className="ctm-tp__scroll" onScroll={handleScroll}>
+        <div className="ctm-tp__spacer" />
+        {items.map((item, i) => (
+          <div
+            key={i}
+            className={`ctm-tp__item${item === selected ? ' ctm-tp__item--sel' : ''}`}
+            onClick={() => { onSelect(item); scrollTo(i, true); }}
+          >
+            {fmt(item)}
+          </div>
+        ))}
+        <div className="ctm-tp__spacer" />
+      </div>
+      <div className="ctm-tp__ring" aria-hidden />
+    </div>
+  );
+}
+
+function TimePicker({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const [popupPos, setPopupPos] = useState({ top: 0, left: 0 });
+  const rootRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const { h, m, p } = tpParse(value);
+
+  // Close when clicking outside both trigger and portal panel
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: MouseEvent) => {
+      if (
+        !rootRef.current?.contains(e.target as Node) &&
+        !panelRef.current?.contains(e.target as Node)
+      ) setOpen(false);
+    };
+    document.addEventListener('mousedown', onDown);
+    return () => document.removeEventListener('mousedown', onDown);
+  }, [open]);
+
+  // Close on scroll / resize — ignore scrolls inside the panel (TpCol auto-scrolls on mount)
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: Event) => {
+      if (panelRef.current?.contains(e.target as Node)) return;
+      setOpen(false);
+    };
+    window.addEventListener('scroll', close, true);
+    window.addEventListener('resize', close as EventListener);
+    return () => {
+      window.removeEventListener('scroll', close, true);
+      window.removeEventListener('resize', close as EventListener);
+    };
+  }, [open]);
+
+  // Compute position from trigger rect on click, before the panel mounts
+  const handleOpen = () => {
+    if (open) { setOpen(false); return; }
+    if (triggerRef.current) {
+      const rect = triggerRef.current.getBoundingClientRect();
+      const PANEL_W = 210;
+      const fitsRight = rect.left + PANEL_W <= window.innerWidth - 8;
+      setPopupPos({
+        top: rect.bottom + 6,
+        left: fitsRight ? rect.left : Math.max(8, rect.right - PANEL_W),
+      });
+    }
+    setOpen(true);
+  };
+
+  const display = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')} ${p}`;
+
+  return (
+    <div ref={rootRef} className="ctm-tp">
+      <button
+        ref={triggerRef}
+        type="button"
+        className={`ctm-tp__trigger${open ? ' ctm-tp__trigger--open' : ''}`}
+        onClick={handleOpen}
+      >
+        <Clock size={12} strokeWidth={2.5} className="ctm-tp__clock-icon" />
+        {display}
+      </button>
+
+      {open && typeof document !== 'undefined' && createPortal(
+        <div
+          ref={panelRef}
+          className="ctm-tp__panel"
+          style={{ position: 'fixed', top: popupPos.top, left: popupPos.left }}
+        >
+          <div className="ctm-tp__col-labels">
+            <span>Hour</span>
+            <span className="ctm-tp__colon-lbl" />
+            <span>Min</span>
+            <span>Period</span>
+          </div>
+          <div className="ctm-tp__cols">
+            <TpCol
+              items={TP_HOURS}
+              selected={h}
+              onSelect={v => onChange(tpFmt24(v as number, m, p))}
+              fmt={v => String(v).padStart(2, '0')}
+            />
+            <div className="ctm-tp__colon">:</div>
+            <TpCol
+              items={TP_MINUTES}
+              selected={m}
+              onSelect={v => onChange(tpFmt24(h, v as number, p))}
+              fmt={v => String(v).padStart(2, '0')}
+            />
+            <TpCol
+              items={TP_PERIODS}
+              selected={p}
+              onSelect={v => onChange(tpFmt24(h, m, v as TPeriod))}
+              fmt={v => String(v)}
+            />
+          </div>
+        </div>,
+        document.body
+      )}
+    </div>
+  );
+}
+
+// ─── Priority Flag ─────────────────────────────────────────────────────────────
+
+function PrioFlag({ color }: { color: string }) {
+  return (
+    <svg width="8" height="11" viewBox="0 0 8 11" fill="none" aria-hidden style={{ flexShrink: 0 }}>
+      <rect x="0.75" y="0" width="1.5" height="11" rx="0.75" fill={color} />
+      <path d="M2.25 0.5H7.5L5.75 3.75L7.5 7H2.25V0.5Z" fill={color} />
+    </svg>
+  );
 }
 
 // ─── Searchable Select ────────────────────────────────────────────────────────
@@ -271,6 +471,7 @@ function PriorityDropdown({ value, onChange }: {
         style={{ '--pc': cfg.color, '--pb': cfg.bg, '--pbd': cfg.border } as React.CSSProperties}
         onClick={() => setOpen(o => !o)}
       >
+        <PrioFlag color={cfg.color} />
         <span className="ctm-prio-dd__icon" style={{ color: cfg.color }}>{cfg.icon}</span>
         <span className="ctm-prio-dd__label" style={{ color: cfg.color }}>{cfg.label}</span>
         <ChevronDown size={13} className="ctm-prio-dd__chevron" strokeWidth={2.2} />
@@ -289,6 +490,7 @@ function PriorityDropdown({ value, onChange }: {
                 onClick={() => { onChange(p); setOpen(false); }}
               >
                 <span className="ctm-prio-dd__opt-left">
+                  <PrioFlag color={c.color} />
                   <span style={{ color: c.color, display: 'flex', alignItems: 'center', flexShrink: 0 }}>{c.icon}</span>
                   <span style={{ color: active ? c.color : undefined }}>{c.label}</span>
                 </span>
@@ -601,14 +803,10 @@ export default function CreateTaskModal({ position, initialDate, onClose, onCrea
                 <label className="ctm__label" htmlFor="ctm-date">
                   Due Date <span className="ctm__label-required">*</span>
                 </label>
-                <input
-                  id="ctm-date"
-                  className="ctm__input"
-                  type="date"
+                <DatePicker
                   value={form.dueDate}
-                  onChange={e => setForm(f => ({ ...f, dueDate: e.target.value }))}
-                  required
-                  style={{ colorScheme: 'light dark' }}
+                  onChange={v => setForm(f => ({ ...f, dueDate: v }))}
+                  placeholder="Pick a date"
                 />
               </div>
 
@@ -619,23 +817,9 @@ export default function CreateTaskModal({ position, initialDate, onClose, onCrea
                   Time Range
                 </label>
                 <div className="ctm__time-range">
-                  <input
-                    className="ctm__input"
-                    type="time"
-                    value={form.startTime}
-                    onChange={e => setForm(f => ({ ...f, startTime: e.target.value }))}
-                    aria-label="Start time"
-                    style={{ colorScheme: 'light dark' }}
-                  />
+                  <TimePicker value={form.startTime} onChange={v => setForm(f => ({ ...f, startTime: v }))} />
                   <span className="ctm__time-dash" aria-hidden>—</span>
-                  <input
-                    className="ctm__input"
-                    type="time"
-                    value={form.endTime}
-                    onChange={e => setForm(f => ({ ...f, endTime: e.target.value }))}
-                    aria-label="End time"
-                    style={{ colorScheme: 'light dark' }}
-                  />
+                  <TimePicker value={form.endTime} onChange={v => setForm(f => ({ ...f, endTime: v }))} />
                 </div>
               </div>
             </div>

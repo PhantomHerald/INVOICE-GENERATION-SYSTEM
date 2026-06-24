@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import './DatePicker.css';
 
 type DatePickerProps = {
@@ -13,18 +14,8 @@ type DatePickerProps = {
 
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MONTHS = [
-  'January',
-  'February',
-  'March',
-  'April',
-  'May',
-  'June',
-  'July',
-  'August',
-  'September',
-  'October',
-  'November',
-  'December',
+  'January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December',
 ];
 
 function parseLocal(dateStr: string): Date | null {
@@ -52,12 +43,11 @@ export default function DatePicker({
   today.setHours(0, 0, 0, 0);
 
   const selected = parseLocal(value);
-  if (selected) {
-    selected.setHours(0, 0, 0, 0);
-  }
+  if (selected) selected.setHours(0, 0, 0, 0);
 
   const [open, setOpen] = useState(false);
   const [alignRight, setAlignRight] = useState(false);
+  const [popupPos, setPopupPos] = useState({ top: 0, left: 0 });
   const [viewYear, setViewYear] = useState(
     selected?.getFullYear() ?? today.getFullYear(),
   );
@@ -65,18 +55,35 @@ export default function DatePicker({
     selected?.getMonth() ?? today.getMonth(),
   );
 
-  const ref = useRef<HTMLDivElement>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const popupRef = useRef<HTMLDivElement>(null);
 
+  // Close when clicking outside both the trigger and the portal popup
   useEffect(() => {
     const handler = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) {
+      if (
+        rootRef.current && !rootRef.current.contains(e.target as Node) &&
+        popupRef.current && !popupRef.current.contains(e.target as Node)
+      ) {
         setOpen(false);
       }
     };
     document.addEventListener('mousedown', handler);
     return () => document.removeEventListener('mousedown', handler);
   }, []);
+
+  // Close on scroll / resize so a stale popup never floats
+  useEffect(() => {
+    if (!open) return;
+    const close = () => setOpen(false);
+    window.addEventListener('scroll', close, true);
+    window.addEventListener('resize', close);
+    return () => {
+      window.removeEventListener('scroll', close, true);
+      window.removeEventListener('resize', close);
+    };
+  }, [open]);
 
   useEffect(() => {
     if (selected) {
@@ -87,35 +94,28 @@ export default function DatePicker({
     }
   }, [value]);
 
-  useLayoutEffect(() => {
-    if (!open) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setAlignRight(false);
-      return;
-    }
-    if (!popupRef.current) return;
-    const rect = popupRef.current.getBoundingClientRect();
-    if (rect.right > window.innerWidth - 8) {
-      setAlignRight(true);
-    }
-  }, [open]);
+  // Compute position from trigger rect on click, before the popup mounts
+  const computePos = () => {
+    if (!triggerRef.current) return;
+    const rect = triggerRef.current.getBoundingClientRect();
+    const POPUP_W = 280;
+    const forceRight = (className ?? '').includes('date-picker-align-right');
+    const shouldRight = forceRight || rect.left + POPUP_W > window.innerWidth - 8;
+    setAlignRight(shouldRight);
+    setPopupPos({
+      top: rect.bottom + 8,
+      left: shouldRight ? Math.max(8, rect.right - POPUP_W) : rect.left,
+    });
+  };
 
   const prevMonth = () => {
-    if (viewMonth === 0) {
-      setViewMonth(11);
-      setViewYear((y) => y - 1);
-    } else {
-      setViewMonth((m) => m - 1);
-    }
+    if (viewMonth === 0) { setViewMonth(11); setViewYear((y) => y - 1); }
+    else setViewMonth((m) => m - 1);
   };
 
   const nextMonth = () => {
-    if (viewMonth === 11) {
-      setViewMonth(0);
-      setViewYear((y) => y + 1);
-    } else {
-      setViewMonth((m) => m + 1);
-    }
+    if (viewMonth === 11) { setViewMonth(0); setViewYear((y) => y + 1); }
+    else setViewMonth((m) => m + 1);
   };
 
   const firstDay = new Date(viewYear, viewMonth, 1).getDay();
@@ -127,8 +127,7 @@ export default function DatePicker({
   while (cells.length % 7 !== 0) cells.push(null);
 
   const handleDayClick = (day: number) => {
-    const picked = new Date(viewYear, viewMonth, day);
-    onChange(toLocalISO(picked));
+    onChange(toLocalISO(new Date(viewYear, viewMonth, day)));
     setOpen(false);
   };
 
@@ -140,13 +139,111 @@ export default function DatePicker({
       })
     : '';
 
+  const popup = (
+    <div
+      ref={popupRef}
+      className="dp-popup"
+      style={{
+        position: 'fixed',
+        top: popupPos.top,
+        left: popupPos.left,
+        transformOrigin: alignRight ? 'top right' : 'top left',
+      }}
+    >
+      <div className="dp-popup-inner">
+        <div className="dp-header">
+          <button
+            type="button"
+            className="dp-nav"
+            onClick={prevMonth}
+            aria-label="Previous month"
+          >
+            <svg viewBox="0 0 16 16" fill="none">
+              <path
+                d="M10 12L6 8l4-4"
+                stroke="currentColor"
+                strokeWidth="1.6"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+          </button>
+          <span className="dp-month-year">
+            {MONTHS[viewMonth]} {viewYear}
+          </span>
+          <button
+            type="button"
+            className="dp-nav"
+            onClick={nextMonth}
+            aria-label="Next month"
+          >
+            <svg viewBox="0 0 16 16" fill="none">
+              <path
+                d="M6 4l4 4-4 4"
+                stroke="currentColor"
+                strokeWidth="1.6"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+          </button>
+        </div>
+
+        <div className="dp-grid">
+          {DAYS.map((d) => (
+            <span key={d} className="dp-dow">{d}</span>
+          ))}
+          {cells.map((day, i) => {
+            if (!day) return <span key={`empty-${i}`} className="dp-empty-cell" />;
+
+            const cellDate = new Date(viewYear, viewMonth, day);
+            cellDate.setHours(0, 0, 0, 0);
+            const isToday = cellDate.getTime() === today.getTime();
+            const isSelected = selected ? cellDate.getTime() === selected.getTime() : false;
+
+            return (
+              <button
+                key={day}
+                type="button"
+                onClick={() => handleDayClick(day)}
+                className={[
+                  'dp-day',
+                  isToday && !isSelected ? 'dp-day--today' : '',
+                  isSelected ? 'dp-day--selected' : '',
+                ]
+                  .filter(Boolean)
+                  .join(' ')}
+              >
+                {day}
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="dp-footer">
+          <button
+            type="button"
+            className="dp-today-btn"
+            onClick={() => {
+              onChange(toLocalISO(today));
+              setOpen(false);
+            }}
+          >
+            Today
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+
   return (
-    <div className={`dp-root ${className ?? ''}`} ref={ref}>
+    <div className={`dp-root ${className ?? ''}`} ref={rootRef}>
       <button
+        ref={triggerRef}
         type="button"
         disabled={disabled}
         className={`dp-trigger ${open ? 'dp-trigger--open' : ''}`}
-        onClick={() => setOpen((o) => !o)}
+        onClick={() => { if (!open) computePos(); setOpen((o) => !o); }}
       >
         <svg className="dp-icon" viewBox="0 0 16 16" fill="none" aria-hidden="true">
           <rect
@@ -171,100 +268,8 @@ export default function DatePicker({
         </span>
       </button>
 
-      {open && !disabled && (
-        <div ref={popupRef} className={`dp-popup${alignRight ? ' dp-popup--right' : ''}`}>
-          <div className="dp-popup-inner">
-            <div className="dp-header">
-              <button
-                type="button"
-                className="dp-nav"
-                onClick={prevMonth}
-                aria-label="Previous month"
-              >
-                <svg viewBox="0 0 16 16" fill="none">
-                  <path
-                    d="M10 12L6 8l4-4"
-                    stroke="currentColor"
-                    strokeWidth="1.6"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                </svg>
-              </button>
-              <span className="dp-month-year">
-                {MONTHS[viewMonth]} {viewYear}
-              </span>
-              <button
-                type="button"
-                className="dp-nav"
-                onClick={nextMonth}
-                aria-label="Next month"
-              >
-                <svg viewBox="0 0 16 16" fill="none">
-                  <path
-                    d="M6 4l4 4-4 4"
-                    stroke="currentColor"
-                    strokeWidth="1.6"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                </svg>
-              </button>
-            </div>
-
-            <div className="dp-grid">
-              {DAYS.map((d) => (
-                <span key={d} className="dp-dow">
-                  {d}
-                </span>
-              ))}
-
-              {cells.map((day, i) => {
-                if (!day) return <span key={`empty-${i}`} className="dp-empty-cell" />;
-
-                const cellDate = new Date(viewYear, viewMonth, day);
-                cellDate.setHours(0, 0, 0, 0);
-
-                const isToday = cellDate.getTime() === today.getTime();
-                const isSelected = selected
-                  ? cellDate.getTime() === selected.getTime()
-                  : false;
-
-                return (
-                  <button
-                    key={day}
-                    type="button"
-                    onClick={() => handleDayClick(day)}
-                    className={[
-                      'dp-day',
-                      isToday && !isSelected ? 'dp-day--today' : '',
-                      isSelected ? 'dp-day--selected' : '',
-                    ]
-                      .filter(Boolean)
-                      .join(' ')}
-                  >
-                    {day}
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="dp-footer">
-              <button
-                type="button"
-                className="dp-today-btn"
-                onClick={() => {
-                  onChange(toLocalISO(today));
-                  setOpen(false);
-                }}
-              >
-                Today
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      {open && !disabled && typeof document !== 'undefined' &&
+        createPortal(popup, document.body)}
     </div>
   );
 }
-

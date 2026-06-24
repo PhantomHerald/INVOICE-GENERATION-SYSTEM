@@ -71,6 +71,7 @@ export default function SignupWizard() {
   const otpInputRefs = useRef<Array<HTMLInputElement | null>>([]);
   const otpToastDismissTimer = useRef<number | null>(null);
   const otpToastRemoveTimer = useRef<number | null>(null);
+  const otpAutoVerifyRef = useRef<string | null>(null);
 
   const steps = [
     { id: 1, label: 'Account type' },
@@ -311,6 +312,31 @@ async function requestEmailOtp(): Promise<boolean> {
       setOtpVerifying(false);
     }
   }
+
+  useEffect(() => {
+    if (step !== 3) {
+      otpAutoVerifyRef.current = null;
+      return;
+    }
+    if (otpVerifiedForEmail || otpVerifying || otpSending) return;
+
+    const code = otpCode.trim();
+    if (!/^\d{6}$/.test(code)) return;
+    if (otpAutoVerifyRef.current === code) return;
+
+    otpAutoVerifyRef.current = code;
+
+    void (async () => {
+      const verified = await verifyEmailOtp();
+      if (!verified) {
+        otpAutoVerifyRef.current = null;
+        return;
+      }
+      setOtpSuccessToastLeaving(false);
+      setShowOtpSuccessToast(true);
+      setStep(4);
+    })();
+  }, [step, otpCode, otpVerifiedForEmail, otpVerifying, otpSending]);
 
   async function goToNextStep() {
     if (step === 1) {

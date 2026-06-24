@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, Check, Loader2, Lock, X } from 'lucide-react';
@@ -51,6 +51,7 @@ export default function LoginForm() {
   const [resetConfirming, setResetConfirming] = useState(false);
   const otpInputRefs = useRef<Array<HTMLInputElement | null>>([]);
   const resendTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const otpAutoProceedRef = useRef<string | null>(null);
 
   // ── Password strength (for reset new-password step) ──────
   const trimmedNew = newPassword.trim();
@@ -145,8 +146,8 @@ export default function LoginForm() {
     }
   }
 
-  async function handleVerifyAndProceed() {
-    const code = resetOtp.trim();
+  function handleVerifyAndProceed(codeOverride?: string) {
+    const code = (codeOverride ?? resetOtp).trim();
     if (!/^\d{6}$/.test(code)) {
       setResetError('Enter the 6-digit reset code.');
       return;
@@ -154,6 +155,18 @@ export default function LoginForm() {
     setResetError(null);
     setView('reset-newpw');
   }
+
+  useEffect(() => {
+    if (view !== 'reset-otp') {
+      otpAutoProceedRef.current = null;
+      return;
+    }
+    const code = resetOtp.trim();
+    if (!/^\d{6}$/.test(code)) return;
+    if (otpAutoProceedRef.current === code) return;
+    otpAutoProceedRef.current = code;
+    handleVerifyAndProceed(code);
+  }, [view, resetOtp]);
 
   async function handleConfirmReset() {
     if (!newPasswordOk) {
@@ -331,24 +344,26 @@ export default function LoginForm() {
             <button type="button" className="auth-reset-back-btn" onClick={() => { setResetError(null); setView('reset-email'); }}>
               <ArrowLeft size={15} aria-hidden /> Back
             </button>
-            <div className="auth-otp__hero-icon" aria-hidden>
-              <svg viewBox="0 0 64 48" width="54" height="40" focusable="false" aria-hidden="true">
-                <rect x="1.5" y="1.5" width="61" height="45" rx="10" fill="#16a34a" />
-                <path d="M9.5 14.5L32 30.5L54.5 14.5" fill="none" stroke="#ecfdf5" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-                <path d="M10 16V34C10 36.2 11.8 38 14 38H50C52.2 38 54 36.2 54 34V16" fill="none" stroke="#f0fdf4" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
+            <div style={{ textAlign: 'center' }}>
+              <div className="auth-otp__hero-icon" aria-hidden>
+                <svg viewBox="0 0 64 48" width="54" height="40" focusable="false" aria-hidden="true">
+                  <rect x="1.5" y="1.5" width="61" height="45" rx="10" fill="#16a34a" />
+                  <path d="M9.5 14.5L32 30.5L54.5 14.5" fill="none" stroke="#ecfdf5" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+                  <path d="M10 16V34C10 36.2 11.8 38 14 38H50C52.2 38 54 36.2 54 34V16" fill="none" stroke="#f0fdf4" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              </div>
+              <h1>Check your email</h1>
+              <p style={{ margin: '0.25rem 0 0', fontSize: '0.88rem', color: 'var(--text-secondary)' }}>
+                We sent a reset code to{' '}
+                <span className="auth-otp__email-highlight">{maskedResetEmail}</span>
+              </p>
             </div>
-            <h1>Check your email</h1>
-            <p>
-              We sent a reset code to{' '}
-              <span className="auth-otp__email-highlight">{maskedResetEmail}</span>
-            </p>
             {resetError && (
               <div className="auth-split__error" style={{ marginBottom: '1rem' }} role="alert">
                 {resetError}
               </div>
             )}
-            <div className="auth-fields auth-otp" style={{ marginTop: '0.5rem' }}>
+            <div className="auth-fields auth-otp" style={{ marginTop: '1.5rem' }}>
               <div
                 className="auth-otp__digit-row"
                 onPaste={(e) => {
@@ -395,7 +410,7 @@ export default function LoginForm() {
                 className="btn btn-primary"
                 style={{ width: '100%' }}
                 disabled={resetOtp.trim().length < 6}
-                onClick={handleVerifyAndProceed}
+                onClick={() => handleVerifyAndProceed()}
               >
                 Continue
               </button>
