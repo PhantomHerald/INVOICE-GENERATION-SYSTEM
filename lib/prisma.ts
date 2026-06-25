@@ -1,35 +1,50 @@
 import { PrismaClient } from '@prisma/client';
-
-/** Neon / serverless Postgres can be asleep; these codes mean retry may succeed. */
-const RETRYABLE_DB_CODES = new Set(['P1001', 'P1002', 'P1017']);
-
-function isRetryableDbError(error: unknown): boolean {
-  return (
-    typeof error === 'object' &&
-    error !== null &&
-    'code' in error &&
-    RETRYABLE_DB_CODES.has(String((error as { code: unknown }).code))
-  );
-}
+import { isRetryableDbError } from '@/lib/db/connectionError';
+import { normalizeDatabaseUrl } from '@/lib/db/normalizeDatabaseUrl';
 
 function sleep(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-function createPrismaClient() {
-  const client = new PrismaClient();
+async function ensureConnected(client: PrismaClient) {
+  try {
+    await client.$connect();
+  } catch {
+    /* Neon cold start or transient pool issue — retry loop will backoff */
+  }
+}
 
-  return client.$extends({
+type PrismaBundle = {
+  base: PrismaClient;
+  extended: ReturnType<PrismaClient['$extends']>;
+};
+
+function createPrismaBundle(): PrismaBundle {
+  const datasourceUrl = normalizeDatabaseUrl(process.env.DATABASE_URL);
+  const base = new PrismaClient(
+    datasourceUrl
+      ? {
+          datasources: {
+            db: { url: datasourceUrl },
+          },
+        }
+      : undefined,
+  );
+
+  const extended = base.$extends({
     query: {
       async $allOperations({ args, query }) {
-        const maxAttempts = 4;
+        const maxAttempts = 6;
         for (let attempt = 1; attempt <= maxAttempts; attempt++) {
           try {
             return await query(args);
           } catch (error) {
             if (attempt < maxAttempts && isRetryableDbError(error)) {
-              // Back off while Neon wakes from suspend (often 10–15s on first connect).
-              await sleep(1500 * attempt);
+              // Never $disconnect() the shared singleton — that leaves the engine
+              // disconnected for every concurrent request until manual reconnect.
+              await ensureConnected(base);
+              // Neon suspend wake-up can take 10–20s on first request.
+              await sleep(2500 * attempt);
               continue;
             }
             throw error;
@@ -38,15 +53,21 @@ function createPrismaClient() {
       },
     },
   });
+
+  return { base, extended };
 }
 
 const globalForPrisma = globalThis as unknown as {
-  prisma?: ReturnType<typeof createPrismaClient>;
+  prismaBundle?: PrismaBundle;
+  prismaConnectPromise?: Promise<void>;
 };
 
-const prismaClient = globalForPrisma.prisma ?? createPrismaClient();
+const bundle = globalForPrisma.prismaBundle ?? createPrismaBundle();
+globalForPrisma.prismaBundle = bundle;
 
 // Cast keeps existing `prisma: PrismaClient` helper signatures unchanged.
-export const prisma = prismaClient as unknown as PrismaClient;
+export const prisma = bundle.extended as unknown as PrismaClient;
 
-globalForPrisma.prisma = prismaClient;
+if (!globalForPrisma.prismaConnectPromise) {
+  globalForPrisma.prismaConnectPromise = ensureConnected(bundle.base);
+}

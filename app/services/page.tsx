@@ -1,6 +1,7 @@
 import { connection } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { requireCurrentContext, scopeFromContext, serviceTenantWhere } from '@/lib/auth/tenantScope';
+import { requireCurrentContext } from '@/lib/auth/requireCurrentContext';
+import { scopeFromContext, serviceTenantWhere } from '@/lib/auth/tenantScope';
 import ServicesPageView from '@/components/services/ServicesPageView';
 import './services.css';
 

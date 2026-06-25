@@ -2,7 +2,8 @@ import Link from 'next/link';
 import { connection } from 'next/server';
 import CreateInvoice from '@/components/invoices/CreateInvoice';
 import { prisma } from '@/lib/prisma';
-import { clientTenantWhere, requireCurrentContext, scopeFromContext, serviceTenantWhere } from '@/lib/auth/tenantScope';
+import { requireCurrentContext } from '@/lib/auth/requireCurrentContext';
+import { clientTenantWhere, scopeFromContext, serviceTenantWhere } from '@/lib/auth/tenantScope';
 
 
 export default async function NewInvoicePage() {

@@ -18,6 +18,20 @@ enum MembershipRole {
   STAFF
 }
 
+enum MemberStatus {
+  ACTIVE
+  INVITED
+  SUSPENDED
+  DEACTIVATED
+}
+
+enum InviteStatus {
+  PENDING
+  ACCEPTED
+  EXPIRED
+  REVOKED
+}
+
 model User {
   id          String      @id @default(uuid())
   email       String      @unique
@@ -25,6 +39,9 @@ model User {
   firstName   String      @default("")
   lastName    String      @default("")
   phone       String?
+  department  String?
+  position    String?
+  bio         String?
   /// Display name (kept for receipts / legacy: "First Last")
   name        String
   accountType AccountType @default(SOLO)
@@ -32,10 +49,13 @@ model User {
   updatedAt   DateTime    @updatedAt
 
   memberships      WorkspaceMember[]
+  userRoles        UserRole[]
   invoices         Invoice[]
   receipts         Receipt[]
   tasks            Task[]
   dismissedAlerts  DismissedAlert[]
+  auditLogs        AuditLog[]
+  teamInvitesSent  TeamInvite[] @relation("InvitedBy")
 }
 
 model Workspace {
@@ -48,10 +68,14 @@ model Workspace {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  members  WorkspaceMember[]
-  invoices Invoice[]
-  clients  Client[]
-  services Service[]
+  members     WorkspaceMember[]
+  roles       Role[]
+  userRoles   UserRole[]
+  auditLogs   AuditLog[]
+  teamInvites TeamInvite[]
+  invoices    Invoice[]
+  clients     Client[]
+  services    Service[]
 }
 
 model WorkspaceMember {
@@ -61,11 +85,128 @@ model WorkspaceMember {
   userId      String
   user        User           @relation(fields: [userId], references: [id], onDelete: Cascade)
   role        MembershipRole @default(STAFF)
+  department  String?
+  position    String?
+  status      MemberStatus   @default(ACTIVE)
   createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @default(now()) @updatedAt
 
   @@unique([userId, workspaceId])
   @@index([workspaceId])
   @@index([userId])
+  @@index([workspaceId, status])
+}
+
+model Permission {
+  id          String   @id
+  module      String
+  name        String
+  description String?
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+
+  rolePermissions RolePermission[]
+}
+
+model Role {
+  id          String   @id @default(uuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  name        String
+  slug        String
+  description String?
+  isSystem    Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  permissions RolePermission[]
+  userRoles   UserRole[]
+  inviteRoles TeamInviteRole[]
+
+  @@unique([workspaceId, slug])
+  @@index([workspaceId])
+}
+
+model RolePermission {
+  roleId       String
+  permissionId String
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+  @@index([permissionId])
+}
+
+model UserRole {
+  id          String   @id @default(uuid())
+  userId      String
+  workspaceId String
+  roleId      String
+  assignedBy  String?
+  assignedAt  DateTime @default(now())
+
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  role      Role      @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, roleId, workspaceId])
+  @@index([workspaceId])
+  @@index([userId])
+  @@index([roleId])
+}
+
+model AuditLog {
+  id          String   @id @default(uuid())
+  workspaceId String
+  userId      String?
+  action      String
+  resource    String
+  resourceId  String?
+  oldValue    Json?
+  newValue    Json?
+  ipAddress   String?
+  userAgent   String?
+  createdAt   DateTime @default(now())
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user      User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([workspaceId, createdAt])
+  @@index([userId])
+  @@index([resource, resourceId])
+}
+
+model TeamInvite {
+  id          String       @id @default(uuid())
+  workspaceId String
+  workspace   Workspace    @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  email       String
+  firstName   String
+  lastName    String
+  phone       String?
+  department  String?
+  position    String?
+  token       String       @unique
+  status      InviteStatus @default(PENDING)
+  invitedById String
+  invitedBy   User         @relation("InvitedBy", fields: [invitedById], references: [id], onDelete: Cascade)
+  expiresAt   DateTime
+  createdAt   DateTime     @default(now())
+
+  inviteRoles TeamInviteRole[]
+
+  @@index([workspaceId])
+  @@index([email])
+  @@index([workspaceId, status])
+}
+
+model TeamInviteRole {
+  inviteId String
+  roleId   String
+  invite   TeamInvite @relation(fields: [inviteId], references: [id], onDelete: Cascade)
+  role     Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@id([inviteId, roleId])
 }
 
 model Client {

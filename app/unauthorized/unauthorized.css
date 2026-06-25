@@ -1,0 +1,11 @@
+.unauthorized-page {
+  min-height: min(72vh, 680px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem 1rem;
+}
+
+.unauthorized-card {
+  width: min(100%, 36rem);
+}

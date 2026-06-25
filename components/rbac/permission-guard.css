@@ -1,0 +1,21 @@
+.perm-guard-loading {
+  min-height: 12rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.perm-guard-loading__spinner {
+  width: 1.35rem;
+  height: 1.35rem;
+  border-radius: 50%;
+  border: 2px solid var(--border-color);
+  border-top-color: var(--accent-primary);
+  animation: perm-guard-spin 0.7s linear infinite;
+}
+
+@keyframes perm-guard-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

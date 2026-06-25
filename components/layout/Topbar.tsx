@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, useTransition } from 'react';
 import { flushSync } from 'react-dom';
 import { usePathname, useRouter } from 'next/navigation';
 import {
@@ -19,9 +19,16 @@ import {
   Receipt,
   CalendarDays,
   ArrowRight,
+  Loader2,
 } from 'lucide-react';
 import { formatUserDisplayName } from '@/lib/formatUserDisplayName';
+import { avatarColorForSeed, initialsFromPerson } from '@/lib/account/avatarFallback';
 import type { AuthMeClientState } from '@/lib/auth/authMeClient';
+import {
+  groupSearchSuggestions,
+  type SearchSuggestionKind,
+} from '@/lib/search/searchShared';
+import SearchHighlight from '@/components/search/SearchHighlight';
 import {
   applyTheme,
   getServerThemeSnapshot,
@@ -34,11 +41,13 @@ import './Topbar.css';
 
 type GlobalSuggestion = {
   id: string;
-  kind: 'invoice' | 'payment' | 'receipt' | 'client' | 'service' | 'task' | 'keyword' | 'date' | 'period';
+  kind: SearchSuggestionKind;
   label: string;
   subLabel?: string;
   href: string;
   badge?: string;
+  score?: number;
+  matchedOn?: string;
 };
 
 function KindIcon({ kind }: { kind: GlobalSuggestion['kind'] }) {
@@ -57,15 +66,7 @@ function KindIcon({ kind }: { kind: GlobalSuggestion['kind'] }) {
 }
 
 function initialsForUser(user: { firstName: string; lastName: string; email: string }): string {
-  const f = user.firstName.trim();
-  const l = user.lastName.trim();
-  if (f && l) return `${f[0]}${l[0]}`.toUpperCase();
-  if (f.length >= 2) return f.slice(0, 2).toUpperCase();
-  if (f) return `${f[0]}${(l[0] ?? user.email[0] ?? '?')}`.toUpperCase();
-  if (l.length >= 2) return l.slice(0, 2).toUpperCase();
-  if (l) return `${l[0]}${(user.email[0] ?? '?')}`.toUpperCase();
-  const e = user.email.trim();
-  return e.length >= 2 ? e.slice(0, 2).toUpperCase() : e ? `${e[0]}?`.toUpperCase() : '?';
+  return initialsFromPerson(user.firstName, user.lastName, user.email);
 }
 
 function topbarTitleForPath(pathname: string): string {
@@ -81,6 +82,7 @@ function topbarTitleForPath(pathname: string): string {
   if (/^\/receipts\/[^/]+$/.test(pathname)) return 'Receipt';
   if (pathname.startsWith('/receipts')) return 'Receipts';
   if (pathname.startsWith('/search')) return 'Search';
+  if (pathname.startsWith('/account')) return 'Account';
   if (pathname.startsWith('/signup')) return 'Create account';
   if (pathname.startsWith('/login')) return 'Sign in';
   if (pathname.startsWith('/tasks')) return 'Tasks';
@@ -108,9 +110,11 @@ export default function Topbar({
   const [suggestOpen, setSuggestOpen] = useState(false);
   const [suggestExpanded, setSuggestExpanded] = useState(false);
   const [searchLoading, setSearchLoading] = useState(false);
+  const [searchMeta, setSearchMeta] = useState<{ total: number; tookMs: number } | null>(null);
   const financialNotify = useFinancialAlertNotificationsSafe();
   const [notificationPanelOpen, setNotificationPanelOpen] = useState(false);
   const notificationPanelRef = useRef<HTMLDivElement>(null);
+  const [profileNavPending, startProfileTransition] = useTransition();
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -156,6 +160,7 @@ export default function Topbar({
     if (q.length < 1) {
       setSuggestions([]);
       setSearchLoading(false);
+      setSearchMeta(null);
       setSuggestOpen(false);
       setSuggestExpanded(false);
       return;
@@ -167,8 +172,16 @@ export default function Topbar({
       try {
         const res = await fetch(`/api/search/suggest?q=${encodeURIComponent(q)}&limit=20`);
         if (!res.ok) throw new Error('Suggestion request failed');
-        const body = (await res.json()) as { suggestions?: GlobalSuggestion[] };
+        const body = (await res.json()) as {
+          suggestions?: GlobalSuggestion[];
+          total?: number;
+          tookMs?: number;
+        };
         setSuggestions(Array.isArray(body.suggestions) ? body.suggestions : []);
+        setSearchMeta({
+          total: typeof body.total === 'number' ? body.total : (body.suggestions?.length ?? 0),
+          tookMs: typeof body.tookMs === 'number' ? body.tookMs : 0,
+        });
         setSuggestOpen(true);
       } catch {
         setSuggestions([]);
@@ -216,13 +229,29 @@ export default function Topbar({
   };
 
   const user = authMe?.authenticated ? authMe.user : undefined;
-  const displayName = user
+  const profileLabel = user
     ? formatUserDisplayName(user.firstName, user.lastName) || user.email
-    : authMe === null
-      ? '…'
-      : 'Account';
-  const displayEmail = user?.email ?? (authMe === null ? '…' : '');
+    : 'Account';
   const avatarText = user ? initialsForUser(user) : authMe === null ? '…' : '?';
+  const profileImageUrl = user?.profileImageUrl ?? null;
+  const avatarColorSeed = user ? `${user.firstName}|${user.lastName}|${user.email}` : '';
+  const avatarStyle =
+    user && !profileImageUrl
+      ? { backgroundColor: avatarColorForSeed(avatarColorSeed), color: '#ffffff' }
+      : undefined;
+
+  const openAccount = () => {
+    if (profileNavPending) return;
+    if (pathname.startsWith('/account')) {
+      router.push('/account');
+      return;
+    }
+    startProfileTransition(() => {
+      router.push('/account');
+    });
+  };
+
+  const profileBusy = profileNavPending || authMe === null;
 
   return (
     <header className="topbar">
@@ -268,44 +297,74 @@ export default function Topbar({
           </kbd>
         </div>
         {suggestOpen && (
-          <div className="search-suggest">
+          <div className="search-suggest" role="listbox" aria-label="Search suggestions">
             {searchLoading ? (
-              <div className="search-suggest__state">Searching...</div>
+              <div className="search-suggest__state search-suggest__state--loading">
+                <span className="search-suggest__pulse" aria-hidden />
+                Searching across invoices, clients, payments, receipts, services & tasks…
+              </div>
             ) : suggestions.length === 0 ? (
-              <div className="search-suggest__state">No matches yet.</div>
+              <div className="search-suggest__state">No matches yet. Try an invoice #, client, amount, or &ldquo;today&rdquo;.</div>
             ) : (() => {
-              const VISIBLE = 7;
+              const VISIBLE = 12;
               const visible = suggestExpanded ? suggestions : suggestions.slice(0, VISIBLE);
               const hiddenCount = Math.max(0, suggestions.length - VISIBLE);
+              const groups = groupSearchSuggestions(visible);
+              const query = searchTerm.trim();
               return (
                 <>
-                  {visible.map((s) => (
-                    <button
-                      type="button"
-                      key={s.id}
-                      className={`search-suggest__item search-suggest__item--${s.kind}`}
-                      onMouseDown={(e) => e.preventDefault()}
-                      onClick={() => {
-                        setSuggestOpen(false);
-                        setSearchTerm(s.label);
-                        router.push(s.href);
-                      }}
-                    >
-                      <span className="search-suggest__kind-icon">
-                        <KindIcon kind={s.kind} />
-                      </span>
-                      <span className="search-suggest__body">
-                        <span className="search-suggest__label">{s.label}</span>
-                        {s.subLabel ? (
-                          <span className="search-suggest__sub">{s.subLabel}</span>
-                        ) : null}
-                      </span>
-                      {s.badge ? (
-                        <span className={`search-suggest__badge${s.kind !== 'invoice' && s.kind !== 'service' && s.kind !== 'payment' && s.kind !== 'receipt' ? ' search-suggest__badge--entity' : ''}`}>
-                          {s.badge}
-                        </span>
-                      ) : null}
-                    </button>
+                  {searchMeta ? (
+                    <div className="search-suggest__meta">
+                      <span>{searchMeta.total} match{searchMeta.total === 1 ? '' : 'es'}</span>
+                      {searchMeta.tookMs > 0 ? <span>{searchMeta.tookMs}ms</span> : null}
+                    </div>
+                  ) : null}
+                  {groups.map((group) => (
+                    <div key={group.kind}>
+                      <div className="search-suggest__section">{group.label}</div>
+                      {group.items.map((s) => (
+                        <button
+                          type="button"
+                          key={s.id}
+                          className={`search-suggest__item search-suggest__item--${s.kind}`}
+                          role="option"
+                          onMouseDown={(e) => e.preventDefault()}
+                          onClick={() => {
+                            setSuggestOpen(false);
+                            setSearchTerm(s.label);
+                            router.push(s.href);
+                          }}
+                        >
+                          <span className="search-suggest__kind-icon">
+                            <KindIcon kind={s.kind} />
+                          </span>
+                          <span className="search-suggest__body">
+                            <span className="search-suggest__label">
+                              <SearchHighlight text={s.label} query={query} />
+                            </span>
+                            {s.subLabel ? (
+                              <span className="search-suggest__sub">
+                                <SearchHighlight text={s.subLabel} query={query} />
+                              </span>
+                            ) : null}
+                          </span>
+                          {s.badge ? (
+                            <span
+                              className={`search-suggest__badge${
+                                s.kind !== 'invoice' &&
+                                s.kind !== 'service' &&
+                                s.kind !== 'payment' &&
+                                s.kind !== 'receipt'
+                                  ? ' search-suggest__badge--entity'
+                                  : ''
+                              }`}
+                            >
+                              {s.badge}
+                            </span>
+                          ) : null}
+                        </button>
+                      ))}
+                    </div>
                   ))}
                   {!suggestExpanded && hiddenCount > 0 ? (
                     <button
@@ -427,18 +486,29 @@ export default function Topbar({
           {theme === 'dark' ? <SunMedium size={18} /> : <MoonStar size={18} />}
         </button>
 
-        <div className="user-profile-menu" role="button" tabIndex={0} aria-label="Account menu">
-          <div className="avatar-small" aria-hidden>
-            {avatarText}
-          </div>
-          <div className="user-info-small">
-            <span className="user-name-small">{displayName}</span>
-            {displayEmail ? (
-              <span className="user-email-small">{displayEmail}</span>
-            ) : null}
-          </div>
-          <ChevronDown size={14} className="dropdown-icon" aria-hidden />
-        </div>
+        <button
+          type="button"
+          className={`topbar-profile-btn${profileBusy ? ' is-loading' : ''}`}
+          aria-label={profileBusy ? 'Loading account…' : profileLabel}
+          title={profileBusy ? 'Loading account…' : profileLabel}
+          aria-busy={profileBusy}
+          disabled={profileNavPending}
+          onClick={openAccount}
+        >
+          <span className="avatar-small" style={avatarStyle} aria-hidden>
+            {profileImageUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img className="avatar-small__image" src={profileImageUrl} alt="" />
+            ) : (
+              avatarText
+            )}
+          </span>
+          {profileBusy ? (
+            <span className="topbar-profile-btn__loader" aria-hidden>
+              <Loader2 size={17} strokeWidth={2} className="topbar-profile-btn__loader-icon" />
+            </span>
+          ) : null}
+        </button>
       </div>
     </header>
   );

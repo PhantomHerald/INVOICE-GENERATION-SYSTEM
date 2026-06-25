@@ -1,21 +1,16 @@
 import type { Prisma } from '@prisma/client';
-import { redirect } from 'next/navigation';
-import { getCurrentContext, type CurrentContext } from '@/lib/auth/getCurrentUser';
 
 export type TenantScope = {
   userId: string;
   workspaceId: string | null;
 };
 
-export async function requireCurrentContext(): Promise<CurrentContext> {
-  const context = await getCurrentContext();
-  if (!context) {
-    redirect('/login');
-  }
-  return context;
-}
+export type ScopeContext = {
+  user: { id: string };
+  workspace?: { id: string } | null;
+};
 
-export function scopeFromContext(context: CurrentContext): TenantScope {
+export function scopeFromContext(context: ScopeContext): TenantScope {
   return {
     userId: context.user.id,
     workspaceId: context.workspace?.id ?? null,

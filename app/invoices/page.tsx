@@ -7,7 +7,8 @@ import { getOverdueSourceRows } from '@/lib/financeSummaryMetrics';
 import '../dashboard.css';
 import './invoices.css';
 import { prisma } from '@/lib/prisma';
-import { invoiceTenantWhere, requireCurrentContext, scopeFromContext } from '@/lib/auth/tenantScope';
+import { requireCurrentContext } from '@/lib/auth/requireCurrentContext';
+import { invoiceTenantWhere, scopeFromContext } from '@/lib/auth/tenantScope';
 
 const safeNumber = (value: unknown) => {
   const parsed = Number(value);

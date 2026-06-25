@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { getCurrentContext } from '@/lib/auth/getCurrentUser';
+import { requirePermission } from '@/lib/auth/requirePermission';
 import { clientTenantWhere, invoiceTenantWhere, scopeFromContext, serviceTenantWhere } from '@/lib/auth/tenantScope';
 import { indexInvoiceById } from '@/lib/search/invoiceSearch';
 import { prisma } from '@/lib/prisma';
@@ -8,11 +8,13 @@ export const dynamic = 'force-dynamic';
 
 export async function GET(request: Request) {
   try {
+    const auth = await requirePermission('invoices.view');
+    if (!auth.ok) return auth.response;
+    const ctx = auth.ctx;
+
     const { searchParams } = new URL(request.url);
     const clientId = searchParams.get('clientId');
 
-    const ctx = await getCurrentContext();
-    if (!ctx) return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
     const scope = scopeFromContext(ctx);
 
     const invoices = await prisma.invoice.findMany({
@@ -50,6 +52,9 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
+    const auth = await requirePermission('invoices.create');
+    if (!auth.ok) return auth.response;
+
     const body = await request.json();
     const {
       clientId,
@@ -77,13 +82,7 @@ export async function POST(request: Request) {
 
     // Generate Invoice Number (e.g., INV-YYYYMMDD-XXXX)
     const dateStr = new Date().toISOString().slice(0, 10).replace(/-/g, '');
-    const ctx = await getCurrentContext();
-    if (!ctx) {
-      return NextResponse.json(
-        { message: 'Sign in or create an account to create invoices.' },
-        { status: 401 },
-      );
-    }
+    const ctx = auth.ctx;
     const scope = scopeFromContext(ctx);
     const invoiceScope = invoiceTenantWhere(scope);
 

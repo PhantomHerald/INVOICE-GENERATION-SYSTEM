@@ -2,7 +2,8 @@ import Link from 'next/link';
 import { connection } from 'next/server';
 import ReceiptViewButton from '@/components/receipts/ReceiptViewButton';
 import { prisma } from '@/lib/prisma';
-import { receiptTenantWhere, requireCurrentContext, scopeFromContext } from '@/lib/auth/tenantScope';
+import { requireCurrentContext } from '@/lib/auth/requireCurrentContext';
+import { receiptTenantWhere, scopeFromContext } from '@/lib/auth/tenantScope';
 import './receipts.css';
 
 

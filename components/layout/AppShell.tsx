@@ -8,7 +8,9 @@ import {
 } from '@/components/notifications/FinancialAlertNotifications';
 import Sidebar from '@/components/layout/Sidebar';
 import Topbar from '@/components/layout/Topbar';
+import { PermissionsProvider } from '@/components/rbac/PermissionsContext';
 import type { AuthMeClientState } from '@/lib/auth/authMeClient';
+import { AUTH_ME_REFRESH_EVENT } from '@/lib/auth/authMeClient';
 import { usePathname } from 'next/navigation';
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
@@ -28,10 +30,35 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
-    fetch('/api/auth/me')
-      .then((r) => (r.ok ? r.json() : { authenticated: false }))
-      .then(setAuthMe)
-      .catch(() => setAuthMe({ authenticated: false }));
+    fetch('/api/auth/me', { cache: 'no-store' })
+      .then(async (r) => {
+        if (!r.ok) return null;
+        return r.json() as Promise<AuthMeClientState>;
+      })
+      .then((data) => {
+        if (data) setAuthMe(data);
+      })
+      .catch(() => {
+        /* keep null — middleware already validated the session */
+      });
+  }, []);
+
+  useEffect(() => {
+    const refreshAuthMe = () => {
+      fetch('/api/auth/me', { cache: 'no-store' })
+        .then(async (r) => {
+          if (!r.ok) return null;
+          return r.json() as Promise<AuthMeClientState>;
+        })
+        .then((data) => {
+          if (data) setAuthMe(data);
+        })
+        .catch(() => {
+          /* leave current auth state */
+        });
+    };
+    window.addEventListener(AUTH_ME_REFRESH_EVENT, refreshAuthMe);
+    return () => window.removeEventListener(AUTH_ME_REFRESH_EVENT, refreshAuthMe);
   }, []);
 
   useEffect(() => {
@@ -57,24 +84,26 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <FinancialAlertNotificationsProvider>
-      <Sidebar
-        collapsed={collapsed}
-        onToggleCollapsed={onToggleCollapsed}
-        isMobile={isMobile}
-        mobileOpen={mobileOpen}
-        onCloseMobile={onCloseMobile}
-        authMe={authMe}
-        setAuthMe={setAuthMe}
-      />
-      <main className="main-content">
-        <Topbar showSidebarToggle={isMobile} onToggleSidebar={onToggleMobileSidebar} authMe={authMe} />
-        <div className="page-container">{children}</div>
-      </main>
-      <Suspense fallback={null}>
-        <FinancialActivityFlash />
-      </Suspense>
-      <GlobalFinancialAlertSubscriber enabled={Boolean(authMe?.authenticated)} />
-    </FinancialAlertNotificationsProvider>
+    <PermissionsProvider authMe={authMe}>
+      <FinancialAlertNotificationsProvider>
+        <Sidebar
+          collapsed={collapsed}
+          onToggleCollapsed={onToggleCollapsed}
+          isMobile={isMobile}
+          mobileOpen={mobileOpen}
+          onCloseMobile={onCloseMobile}
+          authMe={authMe}
+          setAuthMe={setAuthMe}
+        />
+        <main className="main-content">
+          <Topbar showSidebarToggle={isMobile} onToggleSidebar={onToggleMobileSidebar} authMe={authMe} />
+          <div className="page-container">{children}</div>
+        </main>
+        <Suspense fallback={null}>
+          <FinancialActivityFlash />
+        </Suspense>
+        <GlobalFinancialAlertSubscriber enabled={Boolean(authMe?.authenticated)} />
+      </FinancialAlertNotificationsProvider>
+    </PermissionsProvider>
   );
 }

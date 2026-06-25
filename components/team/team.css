@@ -1,0 +1,1342 @@
+/* Team management — flat enterprise layout aligned with account settings */
+
+.team-page {
+  --team-bg: #f6f7f9;
+  --team-surface: #ffffff;
+  --team-border: #e8eaed;
+  --team-text: #111827;
+  --team-muted: #6b7280;
+  --team-active: #f0f1f3;
+  --team-radius: 16px;
+  --team-input-radius: 10px;
+  max-width: 1120px;
+  margin: 0 auto;
+  animation: team-in 0.2s ease-out;
+}
+
+.dark .team-page {
+  --team-bg: var(--bg-primary);
+  --team-surface: var(--bg-secondary);
+  --team-border: var(--border-color);
+  --team-text: var(--text-primary);
+  --team-muted: var(--text-secondary);
+  --team-active: color-mix(in srgb, var(--text-secondary) 10%, transparent);
+}
+
+.team-layout {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: 2.25rem;
+  align-items: start;
+  padding: 0.25rem 0 2rem;
+}
+
+/* Sidebar */
+.team-sidebar {
+  position: sticky;
+  top: calc(var(--header-height, 64px) + 1rem);
+  align-self: start;
+}
+
+.team-sidebar__title {
+  margin: 0 0 1.25rem;
+  font-size: 0.95rem;
+  font-weight: 500;
+  color: var(--team-text);
+  letter-spacing: -0.01em;
+}
+
+.team-nav__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.team-nav__btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.55rem 0.7rem;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--team-muted);
+  font-size: 0.84rem;
+  font-weight: 400;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+
+.team-nav__btn svg {
+  flex-shrink: 0;
+  opacity: 0.75;
+}
+
+.team-nav__btn:hover,
+.team-nav__btn.is-active {
+  background: var(--team-active);
+  color: var(--team-text);
+}
+
+/* Main panel */
+.team-main {
+  min-width: 0;
+  background: #f9fafb;
+  border: 1px solid var(--team-border);
+  border-radius: var(--team-radius);
+  overflow: hidden;
+}
+
+.dark .team-main {
+  background: color-mix(in srgb, var(--bg-primary) 88%, black);
+}
+
+.team-main__header {
+  padding: 1.35rem 1.5rem 1.15rem;
+  background: var(--team-surface);
+  border-bottom: 1px solid var(--team-border);
+}
+
+.team-main__title {
+  margin: 0;
+  font-size: 1.2rem;
+  font-weight: 500;
+  color: var(--team-text);
+  letter-spacing: -0.02em;
+}
+
+.team-main__subtitle {
+  margin: 0.35rem 0 0;
+  font-size: 0.84rem;
+  font-weight: 400;
+  line-height: 1.5;
+  color: var(--team-muted);
+  max-width: 38rem;
+}
+
+.team-main__body {
+  display: flex;
+  flex-direction: column;
+  gap: 1.15rem;
+  padding: 1.35rem 1.5rem 1.65rem;
+}
+
+/* Stats */
+.team-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.team-metrics--4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.team-metric {
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--team-border);
+  border-radius: var(--team-radius);
+  background: var(--team-surface);
+}
+
+.team-metric__label {
+  display: block;
+  margin-bottom: 0.35rem;
+  font-size: 0.78rem;
+  font-weight: 400;
+  color: var(--team-muted);
+}
+
+.team-metric__value {
+  font-size: 1.05rem;
+  font-weight: 500;
+  color: var(--team-text);
+  letter-spacing: -0.02em;
+}
+
+/* Panels */
+.team-panel {
+  border: 1px solid var(--team-border);
+  border-radius: var(--team-radius);
+  background: var(--team-surface);
+  overflow: hidden;
+}
+
+.team-panel__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1.1rem 1.25rem;
+  border-bottom: 1px solid var(--team-border);
+}
+
+.team-panel__head--plain {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+.team-panel__titles {
+  min-width: 0;
+}
+
+.team-panel__title {
+  margin: 0;
+  font-size: 0.92rem;
+  font-weight: 500;
+  color: var(--team-text);
+  letter-spacing: -0.01em;
+}
+
+.team-panel__desc {
+  margin: 0.25rem 0 0;
+  font-size: 0.8rem;
+  font-weight: 400;
+  line-height: 1.45;
+  color: var(--team-muted);
+}
+
+.team-panel__body {
+  padding: 0;
+}
+
+.team-panel__body--padded {
+  padding: 1rem 1.25rem 1.15rem;
+}
+
+/* Toolbar */
+.team-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0 1.25rem 1rem;
+}
+
+.team-search {
+  flex: 1;
+  min-width: 12rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--team-border);
+  border-radius: var(--team-input-radius);
+  background: var(--team-surface);
+  color: var(--team-muted);
+}
+
+.team-search:focus-within {
+  border-color: color-mix(in srgb, var(--accent-primary) 45%, var(--team-border));
+}
+
+.team-search input {
+  flex: 1;
+  border: none;
+  background: transparent;
+  outline: none;
+  font-size: 0.84rem;
+  font-weight: 400;
+  color: var(--team-text);
+}
+
+.team-search input::placeholder {
+  color: var(--team-muted);
+}
+
+/* Member list */
+.team-member-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.team-member-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.85rem 1rem;
+  padding: 0.9rem 1.25rem;
+  border-bottom: 1px solid var(--team-border);
+}
+
+.team-member-row:last-child {
+  border-bottom: none;
+}
+
+.team-member-row:hover {
+  background: #fafafa;
+}
+
+.dark .team-member-row:hover {
+  background: color-mix(in srgb, var(--bg-primary) 92%, white);
+}
+
+.team-member-row__avatar {
+  width: 2.35rem;
+  height: 2.35rem;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.78rem;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  color: var(--team-muted);
+  background: var(--team-active);
+  border: 1px solid var(--team-border);
+  flex-shrink: 0;
+}
+
+.team-member-row__name {
+  margin: 0;
+  font-size: 0.86rem;
+  font-weight: 500;
+  color: var(--team-text);
+  letter-spacing: -0.01em;
+}
+
+.team-member-row__email {
+  margin: 0.12rem 0 0;
+  font-size: 0.78rem;
+  font-weight: 400;
+  color: var(--team-muted);
+}
+
+.team-member-row__detail {
+  margin: 0.2rem 0 0;
+  font-size: 0.76rem;
+  font-weight: 400;
+  color: var(--team-muted);
+}
+
+.team-member-row__aside {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.45rem;
+  text-align: right;
+}
+
+.team-member-row__roles {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.3rem;
+}
+
+.team-member-row__date {
+  font-size: 0.74rem;
+  color: var(--team-muted);
+}
+
+/* Table (audit, roles) */
+.team-table-wrap {
+  overflow: auto;
+}
+
+.team-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.84rem;
+}
+
+.team-table th,
+.team-table td {
+  padding: 0.75rem 1.25rem;
+  text-align: left;
+  border-bottom: 1px solid var(--team-border);
+  vertical-align: middle;
+}
+
+.team-table th {
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: var(--team-muted);
+  background: #fafbfc;
+}
+
+.dark .team-table th {
+  background: color-mix(in srgb, var(--bg-primary) 90%, white);
+}
+
+.team-table tbody tr:hover td {
+  background: #fafafa;
+}
+
+.dark .team-table tbody tr:hover td {
+  background: color-mix(in srgb, var(--bg-primary) 92%, white);
+}
+
+.team-table tr:last-child td {
+  border-bottom: none;
+}
+
+/* Badges */
+.team-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.16rem 0.5rem;
+  border-radius: 6px;
+  font-size: 0.72rem;
+  font-weight: 400;
+  border: 1px solid var(--team-border);
+  background: var(--team-active);
+  color: var(--team-text);
+}
+
+.team-badge--active {
+  border-color: #bbf7d0;
+  background: #f0fdf4;
+  color: #166534;
+}
+
+.team-badge--suspended,
+.team-badge--deactivated {
+  border-color: #fecaca;
+  background: #fef2f2;
+  color: #991b1b;
+}
+
+.team-badge--invited {
+  border-color: #bfdbfe;
+  background: #eff6ff;
+  color: #1d4ed8;
+}
+
+.team-badge--system {
+  border-color: color-mix(in srgb, var(--accent-primary) 25%, var(--team-border));
+  background: color-mix(in srgb, var(--accent-primary) 8%, var(--team-surface));
+  color: var(--accent-primary);
+}
+
+.team-role-chip {
+  display: inline-flex;
+  padding: 0.14rem 0.45rem;
+  border-radius: 6px;
+  font-size: 0.72rem;
+  font-weight: 400;
+  background: var(--team-active);
+  color: var(--team-text);
+  border: 1px solid var(--team-border);
+}
+
+/* Role cards */
+.team-role-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(13.5rem, 1fr));
+  gap: 0.75rem;
+  padding: 0 1.25rem 1.15rem;
+}
+
+.team-role-card {
+  display: flex;
+  flex-direction: column;
+  padding: 1rem;
+  border: 1px solid var(--team-border);
+  border-radius: 12px;
+  background: var(--team-surface);
+  transition: border-color 0.15s ease;
+}
+
+.team-role-card:hover {
+  border-color: color-mix(in srgb, var(--accent-primary) 30%, var(--team-border));
+}
+
+.team-role-card__icon {
+  width: 2rem;
+  height: 2rem;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 0.75rem;
+  background: color-mix(in srgb, var(--accent-primary) 10%, var(--team-surface));
+  color: var(--accent-primary);
+  border: 1px solid color-mix(in srgb, var(--accent-primary) 18%, var(--team-border));
+}
+
+.team-role-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.4rem;
+}
+
+.team-role-card__name {
+  margin: 0;
+  font-size: 0.88rem;
+  font-weight: 500;
+  color: var(--team-text);
+  letter-spacing: -0.01em;
+}
+
+.team-role-card__desc {
+  margin: 0 0 0.75rem;
+  font-size: 0.78rem;
+  font-weight: 400;
+  line-height: 1.45;
+  color: var(--team-muted);
+  flex: 1;
+}
+
+.team-role-card__meta {
+  display: flex;
+  gap: 0.85rem;
+  margin-bottom: 0.75rem;
+  font-size: 0.74rem;
+  font-weight: 400;
+  color: var(--team-muted);
+}
+
+.team-role-card__btn {
+  width: 100%;
+  margin-top: auto;
+}
+
+/* Expand / role detail */
+.team-expand-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.6rem;
+  height: 1.6rem;
+  padding: 0;
+  border: 1px solid var(--team-border);
+  border-radius: 7px;
+  background: var(--team-surface);
+  color: var(--team-muted);
+  cursor: pointer;
+  transition: transform 0.15s ease;
+}
+
+.team-expand-btn.is-open {
+  transform: rotate(180deg);
+}
+
+.team-table__row--expanded td {
+  background: #fafbfc;
+}
+
+.team-role-detail-row td {
+  padding: 0 !important;
+  background: #fafbfc;
+}
+
+.team-role-detail {
+  padding: 0.85rem 1.25rem 1rem;
+}
+
+.team-role-detail__loading,
+.team-role-detail__empty {
+  padding: 0.85rem 1.25rem;
+  font-size: 0.82rem;
+  color: var(--team-muted);
+}
+
+.team-role-detail__module {
+  margin-bottom: 0.75rem;
+}
+
+.team-role-detail__module:last-child {
+  margin-bottom: 0;
+}
+
+.team-role-detail__module-title {
+  margin: 0 0 0.4rem;
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: var(--team-muted);
+}
+
+.team-role-detail__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.team-perm-chip {
+  display: inline-flex;
+  padding: 0.16rem 0.48rem;
+  border-radius: 6px;
+  font-size: 0.72rem;
+  font-weight: 400;
+  color: var(--team-text);
+  background: var(--team-surface);
+  border: 1px solid var(--team-border);
+}
+
+/* Permission catalog */
+.team-catalog {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  padding: 0 1.25rem 1.15rem;
+}
+
+.team-perm-module {
+  border: 1px solid var(--team-border);
+  border-radius: 12px;
+  background: var(--team-surface);
+  overflow: hidden;
+}
+
+.team-perm-module__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.7rem 0.9rem;
+  background: #fafbfc;
+  border-bottom: 1px solid var(--team-border);
+}
+
+.dark .team-perm-module__head {
+  background: color-mix(in srgb, var(--bg-primary) 90%, white);
+}
+
+.team-perm-module__title {
+  margin: 0;
+  font-size: 0.82rem;
+  font-weight: 500;
+  color: var(--team-text);
+}
+
+.team-perm-module__count {
+  margin-left: 0.4rem;
+  font-size: 0.72rem;
+  font-weight: 400;
+  color: var(--team-muted);
+}
+
+.team-catalog-list {
+  padding: 0.5rem 0.9rem 0.65rem;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  gap: 0.5rem 1rem;
+}
+
+.team-catalog-item {
+  padding: 0.45rem 0;
+}
+
+.team-catalog-item__name {
+  font-size: 0.82rem;
+  font-weight: 400;
+  color: var(--team-text);
+}
+
+.team-catalog-item__id {
+  display: inline-block;
+  margin-top: 0.12rem;
+  font-size: 0.7rem;
+  font-weight: 400;
+  color: var(--team-muted);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+.team-catalog-item__desc {
+  margin: 0.2rem 0 0;
+  font-size: 0.76rem;
+  font-weight: 400;
+  line-height: 1.4;
+  color: var(--team-muted);
+}
+
+.team-perm-list {
+  padding: 0.55rem 0.9rem 0.7rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.team-perm-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.55rem;
+  font-size: 0.82rem;
+  font-weight: 400;
+  color: var(--team-text);
+  cursor: pointer;
+}
+
+.team-perm-row small {
+  display: block;
+  color: var(--team-muted);
+  font-size: 0.74rem;
+  margin-top: 0.08rem;
+}
+
+/* Empty / loading */
+.team-empty {
+  padding: 2.5rem 1.5rem;
+  text-align: center;
+  color: var(--team-muted);
+}
+
+.team-empty__title {
+  margin: 0 0 0.35rem;
+  font-size: 0.92rem;
+  font-weight: 500;
+  color: var(--team-text);
+}
+
+.team-empty__text {
+  margin: 0 0 1rem;
+  font-size: 0.84rem;
+  font-weight: 400;
+  line-height: 1.5;
+}
+
+.team-loading {
+  padding: 2rem 1.25rem;
+  text-align: center;
+  font-size: 0.84rem;
+  font-weight: 400;
+  color: var(--team-muted);
+}
+
+/* Modal */
+.team-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgb(15 23 42 / 0.32);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  z-index: 200;
+}
+
+.team-modal {
+  width: min(100%, 32rem);
+  max-height: min(90vh, 720px);
+  overflow: auto;
+  border: 1px solid var(--team-border);
+  border-radius: var(--team-radius);
+  background: var(--team-surface);
+  padding: 1.35rem;
+}
+
+.team-modal__title {
+  margin: 0 0 0.25rem;
+  font-size: 1rem;
+  font-weight: 500;
+  color: var(--team-text);
+  letter-spacing: -0.01em;
+}
+
+.team-modal__subtitle {
+  margin: 0 0 1rem;
+  font-size: 0.82rem;
+  font-weight: 400;
+  color: var(--team-muted);
+  line-height: 1.45;
+}
+
+.team-form-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+}
+
+.team-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.team-field--full {
+  grid-column: 1 / -1;
+}
+
+.team-field label {
+  font-size: 0.78rem;
+  font-weight: 400;
+  color: var(--team-muted);
+}
+
+.team-field input,
+.team-field select,
+.team-field textarea {
+  padding: 0.5rem 0.65rem;
+  border: 1px solid var(--team-border);
+  border-radius: var(--team-input-radius);
+  background: var(--team-surface);
+  font-size: 0.84rem;
+  font-weight: 400;
+  color: var(--team-text);
+}
+
+.team-modal__footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.55rem;
+  margin-top: 1.1rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--team-border);
+}
+
+.team-modal__selection {
+  margin-right: auto;
+  font-size: 0.78rem;
+  font-weight: 400;
+  color: var(--team-muted);
+}
+
+.team-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  padding: 0.85rem 1.25rem;
+  border-top: 1px solid var(--team-border);
+}
+
+.team-pagination__info {
+  font-size: 0.78rem;
+  color: var(--team-muted);
+  margin-right: 0.35rem;
+}
+
+@keyframes team-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* ── Discord-style roles editor ───────────────────────────── */
+
+.discord-roles {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+  min-height: 32rem;
+  margin: -1.35rem -1.5rem -1.65rem;
+  border-top: 1px solid var(--team-border);
+  background: #f2f3f5;
+}
+
+.dark .discord-roles {
+  background: color-mix(in srgb, var(--bg-primary) 92%, black);
+}
+
+.discord-roles__loading {
+  margin: 0;
+}
+
+/* Left role list */
+.discord-roles__list {
+  display: flex;
+  flex-direction: column;
+  background: #ebedef;
+  border-right: 1px solid var(--team-border);
+  min-height: 100%;
+}
+
+.dark .discord-roles__list {
+  background: color-mix(in srgb, var(--bg-primary) 96%, white);
+}
+
+.discord-roles__list-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 1rem 0.75rem 0.65rem;
+}
+
+.discord-roles__list-label {
+  font-size: 0.72rem;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--team-muted);
+}
+
+.discord-roles__add {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  padding: 0;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--accent-primary);
+  cursor: pointer;
+  transition: background 0.12s ease;
+}
+
+.discord-roles__add:hover {
+  background: color-mix(in srgb, var(--accent-primary) 12%, transparent);
+}
+
+.discord-roles__items {
+  list-style: none;
+  margin: 0;
+  padding: 0 0.45rem 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  overflow-y: auto;
+  flex: 1;
+}
+
+.discord-roles__item {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0.42rem 0.55rem;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--team-muted);
+  font-size: 0.88rem;
+  font-weight: 400;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.1s ease, color 0.1s ease;
+}
+
+.discord-roles__item:hover {
+  background: color-mix(in srgb, var(--team-text) 6%, transparent);
+  color: var(--team-text);
+}
+
+.discord-roles__item.is-active {
+  background: var(--team-surface);
+  color: var(--team-text);
+  box-shadow: 0 1px 0 rgb(0 0 0 / 0.04);
+  border-left: 3px solid var(--role-color, var(--accent-primary));
+  padding-left: calc(0.55rem - 3px);
+}
+
+.discord-roles__item.is-new {
+  cursor: default;
+}
+
+.discord-roles__dot {
+  width: 0.65rem;
+  height: 0.65rem;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.discord-roles__dot--lg {
+  width: 0.85rem;
+  height: 0.85rem;
+}
+
+.discord-roles__item-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Right editor */
+.discord-roles__editor {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 100%;
+  background: var(--team-surface);
+}
+
+.discord-roles__placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1;
+  padding: 2rem;
+  font-size: 0.88rem;
+  color: var(--team-muted);
+  text-align: center;
+}
+
+.discord-roles__editor-head {
+  padding: 1.15rem 1.35rem 0;
+  border-bottom: 1px solid var(--team-border);
+  background: var(--team-surface);
+}
+
+.discord-roles__title-row {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  margin-bottom: 0.35rem;
+}
+
+.discord-roles__name-input {
+  flex: 1;
+  min-width: 0;
+  padding: 0.15rem 0;
+  border: none;
+  background: transparent;
+  font-size: 1.15rem;
+  font-weight: 500;
+  color: var(--team-text);
+  letter-spacing: -0.02em;
+  outline: none;
+}
+
+.discord-roles__name-input::placeholder {
+  color: var(--team-muted);
+}
+
+.discord-roles__meta {
+  margin: 0 0 0.85rem;
+  padding-left: 1.4rem;
+  font-size: 0.78rem;
+  font-weight: 400;
+  color: var(--team-muted);
+}
+
+.discord-roles__tabs {
+  display: flex;
+  gap: 1.25rem;
+  margin-top: 0.25rem;
+}
+
+.discord-roles__tab {
+  position: relative;
+  padding: 0.55rem 0;
+  border: none;
+  background: transparent;
+  font-size: 0.84rem;
+  font-weight: 400;
+  color: var(--team-muted);
+  cursor: pointer;
+}
+
+.discord-roles__tab:hover {
+  color: var(--team-text);
+}
+
+.discord-roles__tab.is-active {
+  color: var(--team-text);
+  font-weight: 500;
+}
+
+.discord-roles__tab.is-active::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: var(--accent-primary);
+  border-radius: 2px 2px 0 0;
+}
+
+.discord-roles__editor-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 1.15rem 1.35rem 1.5rem;
+}
+
+.discord-roles__section-title {
+  margin: 0 0 0.35rem;
+  font-size: 0.92rem;
+  font-weight: 500;
+  color: var(--team-text);
+}
+
+.discord-roles__section-desc {
+  margin: 0 0 1rem;
+  font-size: 0.82rem;
+  font-weight: 400;
+  line-height: 1.5;
+  color: var(--team-muted);
+}
+
+.discord-roles__field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.discord-roles__field-label {
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--team-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.discord-roles__field textarea {
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--team-border);
+  border-radius: 8px;
+  background: #fafbfc;
+  font-size: 0.84rem;
+  font-weight: 400;
+  color: var(--team-text);
+  resize: vertical;
+  min-height: 4.5rem;
+}
+
+.dark .discord-roles__field textarea {
+  background: var(--bg-primary);
+}
+
+.discord-roles__perm-search {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.45rem 0.65rem;
+  margin-bottom: 1rem;
+  border: 1px solid var(--team-border);
+  border-radius: 8px;
+  background: #fafbfc;
+  color: var(--team-muted);
+}
+
+.dark .discord-roles__perm-search {
+  background: var(--bg-primary);
+}
+
+.discord-roles__perm-search input {
+  flex: 1;
+  border: none;
+  background: transparent;
+  outline: none;
+  font-size: 0.84rem;
+  color: var(--team-text);
+}
+
+.discord-roles__perm-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.discord-perm-group__title {
+  margin: 0 0 0.5rem;
+  padding-bottom: 0.45rem;
+  font-size: 0.78rem;
+  font-weight: 500;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--team-muted);
+  border-bottom: 1px solid var(--team-border);
+}
+
+.discord-perm-group__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.discord-perm-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.65rem 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--team-border) 80%, transparent);
+}
+
+.discord-perm-row:last-child {
+  border-bottom: none;
+}
+
+.discord-perm-row__text {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.discord-perm-row__name {
+  font-size: 0.86rem;
+  font-weight: 400;
+  color: var(--team-text);
+}
+
+.discord-perm-row__desc {
+  font-size: 0.78rem;
+  font-weight: 400;
+  line-height: 1.4;
+  color: var(--team-muted);
+}
+
+/* Toggle switch — Discord style */
+.discord-toggle {
+  position: relative;
+  flex-shrink: 0;
+  width: 2.5rem;
+  height: 1.5rem;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: #b5bac1;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.discord-toggle.is-on {
+  background: var(--accent-primary);
+}
+
+.discord-toggle__knob {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 1.125rem;
+  height: 1.125rem;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 0.15s ease;
+}
+
+.discord-toggle.is-on .discord-toggle__knob {
+  transform: translateX(1rem);
+}
+
+.discord-roles__editor-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.85rem 1.35rem;
+  border-top: 1px solid var(--team-border);
+  background: #fafbfc;
+}
+
+.dark .discord-roles__editor-foot {
+  background: color-mix(in srgb, var(--bg-primary) 94%, white);
+}
+
+.discord-roles__foot-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.discord-roles__foot-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.4rem 0.65rem;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  font-size: 0.8rem;
+  font-weight: 400;
+  color: var(--team-muted);
+  cursor: pointer;
+}
+
+.discord-roles__foot-btn:hover:not(:disabled) {
+  background: var(--team-active);
+  color: var(--team-text);
+}
+
+.discord-roles__foot-btn--danger:hover:not(:disabled) {
+  color: #dc2626;
+  background: #fef2f2;
+}
+
+.discord-roles__foot-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.discord-roles__foot-save {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-left: auto;
+}
+
+.discord-roles__unsaved {
+  font-size: 0.78rem;
+  font-weight: 400;
+  color: #ca8a04;
+}
+
+@media (max-width: 900px) {
+  .team-layout {
+    grid-template-columns: 1fr;
+    gap: 1.25rem;
+  }
+
+  .team-sidebar {
+    position: static;
+  }
+
+  .team-metrics,
+  .team-metrics--4 {
+    grid-template-columns: 1fr;
+  }
+
+  .team-member-row {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .team-member-row__aside {
+    grid-column: 1 / -1;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    text-align: left;
+  }
+
+  .team-member-row__roles {
+    justify-content: flex-start;
+  }
+
+  .team-form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .team-catalog-list {
+    grid-template-columns: 1fr;
+  }
+
+  .discord-roles {
+    grid-template-columns: 1fr;
+    margin: -1rem -1.15rem -1.25rem;
+    min-height: auto;
+  }
+
+  .discord-roles__list {
+    border-right: none;
+    border-bottom: 1px solid var(--team-border);
+    max-height: 12rem;
+  }
+
+  .discord-roles__items {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    padding: 0 0.75rem 0.75rem;
+  }
+
+  .discord-roles__item {
+    width: auto;
+    flex: 0 1 auto;
+  }
+
+  .discord-roles__editor {
+    min-height: 24rem;
+  }
+
+  .discord-roles__editor-foot {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .discord-roles__foot-save {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}

@@ -462,9 +462,17 @@
   border-top: 1px solid var(--border-color);
   min-width: 0;
   background: var(--bg-secondary);
+  text-decoration: none;
+  color: inherit;
+  cursor: pointer;
   transition:
     padding     var(--sidebar-transition-duration) var(--sidebar-transition-ease),
-    gap         var(--sidebar-transition-duration) var(--sidebar-transition-ease);
+    gap         var(--sidebar-transition-duration) var(--sidebar-transition-ease),
+    background  0.15s ease;
+}
+
+.sidebar-user:hover {
+  background: color-mix(in srgb, var(--accent-primary) 6%, var(--bg-secondary));
 }
 
 .dark .sidebar-user {

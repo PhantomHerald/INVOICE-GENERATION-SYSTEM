@@ -6,7 +6,8 @@ import PrintButton from '@/components/invoices/PrintButton';
 import ReceiptViewButton from '@/components/receipts/ReceiptViewButton';
 import { invoiceDisplayStatus } from '@/lib/invoiceDue';
 import { prisma } from '@/lib/prisma';
-import { invoiceTenantWhere, requireCurrentContext, scopeFromContext } from '@/lib/auth/tenantScope';
+import { requireCurrentContext } from '@/lib/auth/requireCurrentContext';
+import { invoiceTenantWhere, scopeFromContext } from '@/lib/auth/tenantScope';
 
 
 export default async function InvoiceViewPage({ params }: { params: { id: string } }) {

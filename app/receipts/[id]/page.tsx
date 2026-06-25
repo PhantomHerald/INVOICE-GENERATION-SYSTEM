@@ -5,7 +5,8 @@ import { getPaymentMethodTitle } from '@/lib/paymentDisplay';
 import { RECEIPT_DEFAULT_NOTE } from '@/lib/receiptDefaultNotes';
 import PrintButton from '@/components/invoices/PrintButton';
 import { prisma } from '@/lib/prisma';
-import { receiptTenantWhere, requireCurrentContext, scopeFromContext } from '@/lib/auth/tenantScope';
+import { requireCurrentContext } from '@/lib/auth/requireCurrentContext';
+import { receiptTenantWhere, scopeFromContext } from '@/lib/auth/tenantScope';
 
 
 export default async function ReceiptViewPage({ params }: { params: Promise<{ id: string }> }) {

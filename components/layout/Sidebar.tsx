@@ -17,17 +17,19 @@ import {
   UserPlus,
   BarChart3,
   PanelLeft,
+  UserCog,
 } from 'lucide-react';
+import { qualifiesForFullAccess } from '@/lib/rbac/adminAccess';
 import './Sidebar.css';
 import type { AuthMeClientState } from '@/lib/auth/authMeClient';
 
 const menuItems = [
-  { label: 'Dashboard', href: '/',         icon: LayoutDashboard },
-  { label: 'Tasks',     href: '/tasks',    icon: CheckSquare },
-  { label: 'Clients',   href: '/clients',  icon: Users },
-  { label: 'Services',  href: '/services', icon: Package },
-  { label: 'Invoices',  href: '/invoices', icon: FileText },
-  { label: 'Receipts',  href: '/receipts', icon: Receipt },
+  { label: 'Dashboard', href: '/',         icon: LayoutDashboard, permission: 'dashboard.view' },
+  { label: 'Tasks',     href: '/tasks',    icon: CheckSquare,     permission: 'tasks.view' },
+  { label: 'Clients',   href: '/clients',  icon: Users,           permission: 'clients.view' },
+  { label: 'Services',  href: '/services', icon: Package,         permission: 'services.view' },
+  { label: 'Invoices',  href: '/invoices', icon: FileText,        permission: 'invoices.view' },
+  { label: 'Receipts',  href: '/receipts', icon: Receipt,         permission: 'receipts.view' },
 ];
 
 function userInitials(u: { firstName: string; lastName: string; email: string }): string {
@@ -73,6 +75,22 @@ export default function Sidebar({
   };
 
   const user = authMe?.authenticated ? authMe.user : null;
+  const permissions = authMe?.authenticated ? (authMe.permissions ?? []) : [];
+  const roles = authMe?.authenticated ? (authMe.roles ?? []) : [];
+  const isFullAccessAdmin =
+    authMe?.isFullAccessAdmin === true ||
+    qualifiesForFullAccess(authMe?.membershipRole ?? null, roles);
+
+  const showMainNavigation = authMe?.authenticated !== false;
+  const visibleMenuItems = showMainNavigation ? menuItems : [];
+
+  const canSee = (permission?: string) => {
+    if (!permission) return true;
+    if (authMe === null) return true;
+    if (!authMe?.authenticated) return false;
+    if (isFullAccessAdmin) return true;
+    return permissions.includes(permission);
+  };
 
   const isActive = (href: string) =>
     href === '/' ? pathname === '/' : pathname === href || pathname.startsWith(href + '/');
@@ -138,7 +156,7 @@ export default function Sidebar({
         <nav className="nav-section" aria-label="Main navigation">
           <p className="nav-section-label" aria-hidden="true">Main</p>
           <ul className="sidebar-nav" role="list">
-            {menuItems.map((item) => {
+            {visibleMenuItems.map((item) => {
               const active = isActive(item.href);
               const Icon   = item.icon;
               return (
@@ -172,12 +190,30 @@ export default function Sidebar({
           <p className="nav-section-label" aria-hidden="true">General</p>
           <ul className="sidebar-nav" role="list">
 
-            <li className={`sidebar-nav__item${isActive('/settings') ? ' sidebar-nav__item--active' : ''}`}>
+            {canSee('users.view') ? (
+              <li className={`sidebar-nav__item${isActive('/team') ? ' sidebar-nav__item--active' : ''}`}>
+                <Link
+                  href="/team"
+                  className={`nav-link${isActive('/team') ? ' active' : ''}`}
+                  title={railCollapsed ? 'Team' : undefined}
+                  aria-current={isActive('/team') ? 'page' : undefined}
+                  onClick={() => { if (isMobile) onCloseMobile(); }}
+                >
+                  <span className="nav-icon-wrap" aria-hidden>
+                    <UserCog size={iconSize} strokeWidth={1.85} />
+                  </span>
+                  <span className="nav-link__label">Team</span>
+                </Link>
+              </li>
+            ) : null}
+
+            {canSee('organization.view') ? (
+            <li className={`sidebar-nav__item${isActive('/account') ? ' sidebar-nav__item--active' : ''}`}>
               <Link
-                href="/settings"
-                className={`nav-link${isActive('/settings') ? ' active' : ''}`}
+                href="/account"
+                className={`nav-link${isActive('/account') ? ' active' : ''}`}
                 title={railCollapsed ? 'Settings' : undefined}
-                aria-current={isActive('/settings') ? 'page' : undefined}
+                aria-current={isActive('/account') ? 'page' : undefined}
                 onClick={() => { if (isMobile) onCloseMobile(); }}
               >
                 <span className="nav-icon-wrap" aria-hidden>
@@ -186,6 +222,7 @@ export default function Sidebar({
                 <span className="nav-link__label">Settings</span>
               </Link>
             </li>
+            ) : null}
 
             <li className={`sidebar-nav__item${isActive('/help') ? ' sidebar-nav__item--active' : ''}`}>
               <Link
@@ -201,8 +238,8 @@ export default function Sidebar({
               </Link>
             </li>
 
-            {/* Logout — authenticated users */}
-            {authMe?.authenticated && (
+            {/* Logout — authenticated users (or loading behind auth middleware) */}
+            {authMe?.authenticated !== false && (
               <li className="sidebar-nav__item">
                 <button
                   type="button"
@@ -218,8 +255,8 @@ export default function Sidebar({
               </li>
             )}
 
-            {/* Auth links for unauthenticated users */}
-            {!authMe?.authenticated && (
+            {/* Auth links — only when session is explicitly absent */}
+            {authMe?.authenticated === false && (
               <>
                 <li className="sidebar-nav__item">
                   <Link
@@ -255,24 +292,23 @@ export default function Sidebar({
 
       {/* ── User Profile Footer ─────────────────────────── */}
       {user && (
-        <div className={`sidebar-user${railCollapsed ? ' sidebar-user--rail' : ''}`}>
-          <div className="sidebar-user__avatar" title={railCollapsed ? userDisplayName(user) : undefined}>
+        <Link
+          href="/account"
+          className={`sidebar-user${railCollapsed ? ' sidebar-user--rail' : ''}`}
+          title={railCollapsed ? userDisplayName(user) : 'Account settings'}
+          onClick={() => { if (isMobile) onCloseMobile(); }}
+        >
+          <div className="sidebar-user__avatar" aria-hidden>
             {userInitials(user)}
           </div>
           <div className="sidebar-user__info">
             <p className="sidebar-user__name">{userDisplayName(user)}</p>
             <p className="sidebar-user__email">{user.email}</p>
           </div>
-          <button
-            type="button"
-            className="sidebar-user__signout"
-            aria-label="Sign out"
-            title="Sign out"
-            onClick={logout}
-          >
-            <LogOut size={15} strokeWidth={2} aria-hidden />
-          </button>
-        </div>
+          <span className="sidebar-user__signout" aria-hidden>
+            <Settings2 size={15} strokeWidth={2} />
+          </span>
+        </Link>
       )}
 
     </aside>

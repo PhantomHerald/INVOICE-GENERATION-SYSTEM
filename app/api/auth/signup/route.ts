@@ -3,12 +3,13 @@ import { mkdir, writeFile } from 'fs/promises';
 import path from 'path';
 import { NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
-import { AccountType, MembershipRole } from '@prisma/client';
+import { AccountType, MembershipRole, MemberStatus } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { AUTH_COOKIE } from '@/lib/auth/constants';
 import { isValidEmail } from '@/lib/auth/email';
 import { createSessionToken } from '@/lib/auth/session';
 import { consumeSignupEmailVerification } from '@/lib/auth/otpStore';
+import { bootstrapOrganizationRbac } from '@/lib/rbac/bootstrap';
 
 const ALLOWED_LOGO_EXT = new Set(['.png', '.jpg', '.jpeg', '.webp', '.gif', '.svg']);
 const MAX_LOGO_BYTES = 5 * 1024 * 1024;
@@ -91,8 +92,11 @@ export async function POST(request: Request) {
         userId: newUser.id,
         workspaceId: newWorkspace.id,
         role: MembershipRole.OWNER,
+        status: MemberStatus.ACTIVE,
+        position: 'Owner',
       },
     });
+    await bootstrapOrganizationRbac(tx, newWorkspace.id, newUser.id);
     return { userId: newUser.id, workspaceId: newWorkspace.id };
   });
 
