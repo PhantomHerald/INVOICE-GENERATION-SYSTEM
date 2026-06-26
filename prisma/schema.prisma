@@ -115,6 +115,7 @@ model Role {
   name        String
   slug        String
   description String?
+  icon        String?
   isSystem    Boolean  @default(false)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt

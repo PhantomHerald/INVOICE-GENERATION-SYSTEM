@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { Search } from 'lucide-react';
+import { ClipboardList, Search } from 'lucide-react';
 
 type AuditRow = {
   id: string;
@@ -12,6 +12,20 @@ type AuditRow = {
   ipAddress: string | null;
   user: { name: string; email: string } | null;
 };
+
+function formatWhen(date: string): string {
+  return new Date(date).toLocaleString(undefined, {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  });
+}
+
+function actionLabel(action: string): string {
+  return action.replace(/\./g, ' · ');
+}
 
 export default function TeamAuditSection() {
   const [logs, setLogs] = useState<AuditRow[]>([]);
@@ -68,11 +82,21 @@ export default function TeamAuditSection() {
       </div>
 
       {loading ? (
-        <div className="team-loading">Loading audit trail…</div>
+        <div className="team-loading" role="status">
+          <span className="team-loading__spinner" aria-hidden />
+          Loading audit trail…
+        </div>
       ) : logs.length === 0 ? (
         <div className="team-empty">
+          <div className="team-empty__icon" aria-hidden>
+            <ClipboardList size={22} strokeWidth={1.5} />
+          </div>
           <p className="team-empty__title">No audit events yet</p>
-          <p className="team-empty__text">Permission-sensitive actions will appear here automatically.</p>
+          <p className="team-empty__text">
+            {q
+              ? 'No events match your search. Try different keywords.'
+              : 'Permission-sensitive actions will appear here automatically.'}
+          </p>
         </div>
       ) : (
         <>
@@ -91,31 +115,27 @@ export default function TeamAuditSection() {
                 <tbody>
                   {logs.map((log) => (
                     <tr key={log.id}>
-                      <td>{new Date(log.createdAt).toLocaleString()}</td>
+                      <td className="team-table__when">{formatWhen(log.createdAt)}</td>
                       <td>
                         {log.user ? (
-                          <>
-                            <div>{log.user.name}</div>
-                            <p className="team-panel__desc" style={{ margin: '0.12rem 0 0' }}>
-                              {log.user.email}
-                            </p>
-                          </>
+                          <div className="team-table__user">
+                            <span className="team-table__user-name">{log.user.name}</span>
+                            <span className="team-table__user-email">{log.user.email}</span>
+                          </div>
                         ) : (
-                          'System'
+                          <span className="team-badge team-badge--muted">System</span>
                         )}
                       </td>
                       <td>
-                        <code className="team-catalog-item__id">{log.action}</code>
+                        <span className="team-action-badge">{actionLabel(log.action)}</span>
                       </td>
                       <td>
-                        {log.resource}
+                        <span className="team-table__resource">{log.resource}</span>
                         {log.resourceId ? (
-                          <p className="team-panel__desc" style={{ margin: '0.12rem 0 0' }}>
-                            {log.resourceId}
-                          </p>
+                          <span className="team-table__resource-id">{log.resourceId}</span>
                         ) : null}
                       </td>
-                      <td>{log.ipAddress ?? '—'}</td>
+                      <td className="team-table__mono">{log.ipAddress ?? '—'}</td>
                     </tr>
                   ))}
                 </tbody>

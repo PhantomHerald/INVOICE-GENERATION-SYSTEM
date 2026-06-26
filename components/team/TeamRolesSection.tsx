@@ -1,8 +1,10 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState, type CSSProperties } from 'react';
-import { Copy, Plus, RefreshCw, Search, Trash2 } from 'lucide-react';
+import { Copy, Plus, RefreshCw, Shield, Trash2 } from 'lucide-react';
 import { buildPermissionCatalogPayload } from '@/lib/rbac/catalogPayload';
+import CreateRoleWizard from './CreateRoleWizard';
+import { getRoleIcon } from './roleIcons';
 
 const STATIC_CATALOG = buildPermissionCatalogPayload();
 
@@ -18,7 +20,7 @@ function roleColor(slug: string): string {
   if (ROLE_COLORS[slug]) return ROLE_COLORS[slug];
   let hash = 0;
   for (let i = 0; i < slug.length; i++) hash = slug.charCodeAt(i) + ((hash << 5) - hash);
-  const hues = ['#eb459e', '#57f287', '#fee75c', '#ed4245', '#5865f2', '#eb459e'];
+  const hues = ['#eb459e', '#57f287', '#fee75c', '#ed4245', '#5865f2'];
   return hues[Math.abs(hash) % hues.length];
 }
 
@@ -27,6 +29,7 @@ type RoleRow = {
   name: string;
   slug: string;
   description: string | null;
+  icon: string | null;
   isSystem: boolean;
   userCount: number;
   permissionCount: number;
@@ -37,29 +40,29 @@ type PermModule = {
   permissions: { id: string; name: string; description: string | null }[];
 };
 
-type EditorTab = 'display' | 'permissions';
+type WizardMode = 'create' | 'edit' | null;
 
 export default function TeamRolesSection() {
   const [roles, setRoles] = useState<RoleRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
   const [rolesLoadError, setRolesLoadError] = useState(false);
-  const [modules, setModules] = useState<PermModule[]>(STATIC_CATALOG.modules);
-  const [totalPermissions, setTotalPermissions] = useState(STATIC_CATALOG.totalPermissions);
+  const [modules] = useState<PermModule[]>(STATIC_CATALOG.modules);
+  const totalPermissions = STATIC_CATALOG.totalPermissions;
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [creating, setCreating] = useState(false);
-  const [tab, setTab] = useState<EditorTab>('permissions');
+  const [wizardMode, setWizardMode] = useState<WizardMode>(null);
   const [detailLoading, setDetailLoading] = useState(false);
 
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
+  const [icon, setIcon] = useState<string | null>('shield');
   const [permissionIds, setPermissionIds] = useState<string[]>([]);
-  const [permSearch, setPermSearch] = useState('');
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
 
   const selectedRole = roles.find((r) => r.id === selectedId) ?? null;
+  const RoleIcon = getRoleIcon(icon ?? selectedRole?.icon);
 
   const loadRoles = useCallback(async () => {
     setLoading(true);
@@ -71,29 +74,10 @@ export default function TeamRolesSection() {
         return;
       }
       const body = await res.json();
-      let nextRoles: RoleRow[] = body.roles ?? [];
-
-      if (nextRoles.length === 0) {
-        await fetch('/api/roles/sync', { method: 'POST' });
-        const retry = await fetch('/api/roles', { cache: 'no-store' });
-        if (retry.ok) {
-          const retryBody = await retry.json();
-          nextRoles = retryBody.roles ?? [];
-        }
-      }
-
-      setRoles(nextRoles);
+      setRoles(body.roles ?? []);
     } finally {
       setLoading(false);
     }
-  }, []);
-
-  const loadPermissions = useCallback(async () => {
-    const res = await fetch('/api/permissions', { cache: 'no-store' });
-    if (!res.ok) return;
-    const body = await res.json();
-    if (body.modules?.length) setModules(body.modules);
-    if (body.totalPermissions) setTotalPermissions(body.totalPermissions);
   }, []);
 
   const loadRoleDetail = useCallback(async (id: string) => {
@@ -104,6 +88,7 @@ export default function TeamRolesSection() {
       const body = await res.json();
       setName(body.role.name);
       setDescription(body.role.description ?? '');
+      setIcon(body.role.icon ?? 'shield');
       setPermissionIds(body.role.permissionIds ?? []);
       setDirty(false);
     } finally {
@@ -113,20 +98,17 @@ export default function TeamRolesSection() {
 
   useEffect(() => {
     loadRoles();
-    loadPermissions();
-  }, [loadRoles, loadPermissions]);
+  }, [loadRoles]);
 
   useEffect(() => {
-    if (roles.length > 0 && !selectedId && !creating) {
+    if (roles.length > 0 && !selectedId) {
       setSelectedId(roles[0].id);
     }
-  }, [roles, selectedId, creating]);
+  }, [roles, selectedId]);
 
   useEffect(() => {
-    if (selectedId && !creating) {
-      loadRoleDetail(selectedId);
-    }
-  }, [selectedId, creating, loadRoleDetail]);
+    if (selectedId) loadRoleDetail(selectedId);
+  }, [selectedId, loadRoleDetail]);
 
   const syncRoles = async () => {
     setSyncing(true);
@@ -138,68 +120,80 @@ export default function TeamRolesSection() {
     }
   };
 
-  const selectRole = (id: string) => {
-    if (dirty && !window.confirm('Discard unsaved changes?')) return;
-    setCreating(false);
-    setSelectedId(id);
-    setTab('permissions');
+  const permissionLookup = useMemo(() => {
+    const map = new Map<string, { name: string; module: string }>();
+    for (const mod of modules) {
+      for (const p of mod.permissions) map.set(p.id, { name: p.name, module: mod.module });
+    }
+    return map;
+  }, [modules]);
+
+  const groupedPermissions = useMemo(() => {
+    const byModule = new Map<string, string[]>();
+    for (const id of permissionIds) {
+      const meta = permissionLookup.get(id);
+      const mod = meta?.module ?? 'Other';
+      const list = byModule.get(mod) ?? [];
+      list.push(id);
+      byModule.set(mod, list);
+    }
+    return Array.from(byModule.entries()).sort(([a], [b]) => a.localeCompare(b));
+  }, [permissionIds, permissionLookup]);
+
+  const openCreateWizard = () => {
+    setWizardMode('create');
   };
 
-  const startCreate = () => {
-    if (dirty && !window.confirm('Discard unsaved changes?')) return;
-    setCreating(true);
-    setSelectedId(null);
-    setName('');
-    setDescription('');
-    setPermissionIds([]);
-    setDirty(false);
-    setTab('display');
+  const openEditPermissions = () => {
+    setWizardMode('edit');
   };
 
-  const filteredModules = useMemo(
-    () =>
-      modules
-        .map((m) => ({
-          ...m,
-          permissions: m.permissions.filter(
-            (p) =>
-              !permSearch.trim() ||
-              p.id.includes(permSearch.toLowerCase()) ||
-              p.name.toLowerCase().includes(permSearch.toLowerCase()) ||
-              (p.description ?? '').toLowerCase().includes(permSearch.toLowerCase()),
-          ),
-        }))
-        .filter((m) => m.permissions.length > 0),
-    [modules, permSearch],
-  );
+  const closeWizard = () => setWizardMode(null);
 
-  const togglePerm = (id: string) => {
-    setPermissionIds((prev) => (prev.includes(id) ? prev.filter((p) => p !== id) : [...prev, id]));
-    setDirty(true);
+  const handleWizardComplete = async (payload: {
+    name: string;
+    description: string;
+    icon: string;
+    permissionIds: string[];
+  }) => {
+    if (wizardMode === 'create') {
+      const res = await fetch('/api/roles', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      if (!res.ok) throw new Error('Create failed');
+      const body = await res.json();
+      closeWizard();
+      await loadRoles();
+      if (body.role?.id) setSelectedId(body.role.id);
+      return;
+    }
+
+    if (!selectedId) return;
+    const res = await fetch(`/api/roles/${selectedId}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) throw new Error('Update failed');
+    closeWizard();
+    await loadRoles();
+    await loadRoleDetail(selectedId);
   };
 
-  const saveRole = async () => {
-    if (!name.trim()) return;
+  const saveDisplay = async () => {
+    if (!selectedId || !name.trim()) return;
     setSaving(true);
     try {
-      const payload = { name: name.trim(), description, permissionIds };
-      const res = creating
-        ? await fetch('/api/roles', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(payload),
-          })
-        : await fetch(`/api/roles/${selectedId}`, {
-            method: 'PATCH',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(payload),
-          });
+      const res = await fetch(`/api/roles/${selectedId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: name.trim(), description, icon }),
+      });
       if (!res.ok) throw new Error('Save failed');
-      const body = creating ? await res.json() : null;
-      setCreating(false);
       setDirty(false);
       await loadRoles();
-      if (body?.role?.id) setSelectedId(body.role.id);
     } finally {
       setSaving(false);
     }
@@ -215,23 +209,27 @@ export default function TeamRolesSection() {
     await loadRoles();
   };
 
-  const showEditor = creating || selectedId;
-
   if (loading) {
-    return <div className="team-loading discord-roles__loading">Loading roles…</div>;
+    return (
+      <div className="team-loading team-loading--panel" role="status">
+        <span className="team-loading__spinner" aria-hidden />
+        Loading roles…
+      </div>
+    );
   }
 
   if (roles.length === 0) {
     return (
-      <div className="team-empty">
+      <div className="team-empty team-empty--panel">
+        <div className="team-empty__icon" aria-hidden>
+          <Shield size={22} strokeWidth={1.5} />
+        </div>
         <p className="team-empty__title">
           {rolesLoadError ? 'Could not load roles' : 'No roles provisioned yet'}
         </p>
-        <p className="team-empty__text">
-          Set up default roles to manage permissions across your organization.
-        </p>
+        <p className="team-empty__text">Set up default roles to manage permissions across your organization.</p>
         <button type="button" className="btn btn-primary" onClick={syncRoles} disabled={syncing}>
-          <RefreshCw size={16} aria-hidden />
+          <RefreshCw size={16} className={syncing ? 'team-spin' : undefined} aria-hidden />
           {syncing ? 'Provisioning…' : 'Provision system roles'}
         </button>
       </div>
@@ -239,225 +237,200 @@ export default function TeamRolesSection() {
   }
 
   return (
-    <div className="discord-roles">
-      {/* Role list — Discord left column */}
-      <aside className="discord-roles__list" aria-label="Roles">
-        <div className="discord-roles__list-head">
-          <span className="discord-roles__list-label">Roles — {roles.length}</span>
-          <button
-            type="button"
-            className="discord-roles__add"
-            onClick={startCreate}
-            aria-label="Create role"
-            title="Create role"
-          >
-            <Plus size={15} strokeWidth={2.5} aria-hidden />
-          </button>
-        </div>
-
-        <ul className="discord-roles__items" role="list">
-          {roles.map((r) => {
-            const active = !creating && selectedId === r.id;
-            const color = roleColor(r.slug);
-            return (
-              <li key={r.id}>
-                <button
-                  type="button"
-                  className={`discord-roles__item${active ? ' is-active' : ''}`}
-                  onClick={() => selectRole(r.id)}
-                  style={active ? ({ '--role-color': color } as CSSProperties) : undefined}
-                >
-                  <span className="discord-roles__dot" style={{ background: color }} aria-hidden />
-                  <span className="discord-roles__item-name">{r.name}</span>
-                </button>
-              </li>
-            );
-          })}
-          {creating ? (
-            <li>
-              <div className="discord-roles__item is-active is-new">
-                <span className="discord-roles__dot" style={{ background: '#99aab5' }} aria-hidden />
-                <span className="discord-roles__item-name">New role</span>
-              </div>
-            </li>
-          ) : null}
-        </ul>
-      </aside>
-
-      {/* Role editor — Discord right column */}
-      <div className="discord-roles__editor">
-        {!showEditor ? (
-          <div className="discord-roles__placeholder">
-            <p>Select a role to edit its settings and permissions.</p>
+    <>
+      <div className="discord-roles">
+        <aside className="discord-roles__list" aria-label="Roles">
+          <div className="discord-roles__list-head">
+            <span className="discord-roles__list-label">Roles — {roles.length}</span>
+            <button
+              type="button"
+              className="discord-roles__add"
+              onClick={openCreateWizard}
+              aria-label="Add role"
+              title="Add role"
+            >
+              <Plus size={15} strokeWidth={2.5} aria-hidden />
+            </button>
           </div>
-        ) : detailLoading && !creating ? (
-          <div className="discord-roles__placeholder">Loading role…</div>
-        ) : (
-          <>
-            <header className="discord-roles__editor-head">
-              <div className="discord-roles__title-row">
-                {creating || selectedRole ? (
-                  <span
-                    className="discord-roles__dot discord-roles__dot--lg"
-                    style={{
-                      background: roleColor(creating ? 'new' : (selectedRole?.slug ?? '')),
-                    }}
-                    aria-hidden
-                  />
-                ) : null}
-                <input
-                  className="discord-roles__name-input"
-                  value={name}
-                  onChange={(e) => {
-                    setName(e.target.value);
-                    setDirty(true);
-                  }}
-                  placeholder="Role name"
-                  aria-label="Role name"
-                />
-              </div>
 
-              {selectedRole && !creating ? (
-                <p className="discord-roles__meta">
-                  {selectedRole.userCount} member{selectedRole.userCount === 1 ? '' : 's'}
-                  {' · '}
-                  {permissionIds.length} of {totalPermissions} permissions
-                  {selectedRole.isSystem ? ' · System role' : ''}
-                </p>
-              ) : null}
+          <button type="button" className="btn btn-primary discord-roles__add-role" onClick={openCreateWizard}>
+            <Plus size={15} aria-hidden />
+            Add role
+          </button>
 
-              <div className="discord-roles__tabs" role="tablist">
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={tab === 'display'}
-                  className={`discord-roles__tab${tab === 'display' ? ' is-active' : ''}`}
-                  onClick={() => setTab('display')}
-                >
-                  Display
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={tab === 'permissions'}
-                  className={`discord-roles__tab${tab === 'permissions' ? ' is-active' : ''}`}
-                  onClick={() => setTab('permissions')}
-                >
-                  Permissions
-                </button>
-              </div>
-            </header>
-
-            <div className="discord-roles__editor-body">
-              {tab === 'display' ? (
-                <section className="discord-roles__section">
-                  <h3 className="discord-roles__section-title">Role appearance</h3>
-                  <p className="discord-roles__section-desc">
-                    Members with this role appear with the role name in the team directory.
-                  </p>
-                  <label className="discord-roles__field">
-                    <span className="discord-roles__field-label">Description</span>
-                    <textarea
-                      rows={3}
-                      value={description}
-                      onChange={(e) => {
-                        setDescription(e.target.value);
-                        setDirty(true);
-                      }}
-                      placeholder="What is this role for?"
-                    />
-                  </label>
-                </section>
-              ) : (
-                <section className="discord-roles__section">
-                  <h3 className="discord-roles__section-title">Role permissions</h3>
-                  <p className="discord-roles__section-desc">
-                    Members with this role receive these permissions. Toggle each permission on or off.
-                  </p>
-
-                  <div className="discord-roles__perm-search">
-                    <Search size={14} aria-hidden />
-                    <input
-                      type="search"
-                      placeholder="Search permissions"
-                      value={permSearch}
-                      onChange={(e) => setPermSearch(e.target.value)}
-                    />
-                  </div>
-
-                  <div className="discord-roles__perm-groups">
-                    {filteredModules.map((mod) => (
-                      <div key={mod.module} className="discord-perm-group">
-                        <h4 className="discord-perm-group__title">{mod.module}</h4>
-                        <ul className="discord-perm-group__list" role="list">
-                          {mod.permissions.map((p) => {
-                            const on = permissionIds.includes(p.id);
-                            return (
-                              <li key={p.id} className="discord-perm-row">
-                                <div className="discord-perm-row__text">
-                                  <span className="discord-perm-row__name">{p.name}</span>
-                                  {p.description ? (
-                                    <span className="discord-perm-row__desc">{p.description}</span>
-                                  ) : null}
-                                </div>
-                                <button
-                                  type="button"
-                                  role="switch"
-                                  aria-checked={on}
-                                  aria-label={`${p.name} permission`}
-                                  className={`discord-toggle${on ? ' is-on' : ''}`}
-                                  onClick={() => togglePerm(p.id)}
-                                >
-                                  <span className="discord-toggle__knob" aria-hidden />
-                                </button>
-                              </li>
-                            );
-                          })}
-                        </ul>
-                      </div>
-                    ))}
-                  </div>
-                </section>
-              )}
-            </div>
-
-            <footer className="discord-roles__editor-foot">
-              <div className="discord-roles__foot-actions">
-                {selectedId && !creating && !selectedRole?.isSystem ? (
+          <ul className="discord-roles__items" role="list">
+            {roles.map((r) => {
+              const active = selectedId === r.id;
+              const color = roleColor(r.slug);
+              const ItemIcon = getRoleIcon(r.icon);
+              return (
+                <li key={r.id}>
                   <button
                     type="button"
-                    className="discord-roles__foot-btn discord-roles__foot-btn--danger"
-                    disabled
-                    title="Reassign members before deleting"
+                    className={`discord-roles__item${active ? ' is-active' : ''}`}
+                    onClick={() => setSelectedId(r.id)}
+                    style={active ? ({ '--role-color': color } as CSSProperties) : undefined}
                   >
-                    <Trash2 size={14} aria-hidden />
-                    Delete role
+                    <span className="discord-roles__dot" style={{ background: color }} aria-hidden />
+                    <ItemIcon size={14} className="discord-roles__item-icon" aria-hidden />
+                    <span className="discord-roles__item-name">{r.name}</span>
                   </button>
+                </li>
+              );
+            })}
+          </ul>
+        </aside>
+
+        <div className="discord-roles__editor">
+          {!selectedId ? (
+            <div className="discord-roles__placeholder">
+              <p>Select a role to view details, or add a new role.</p>
+            </div>
+          ) : detailLoading ? (
+            <div className="discord-roles__placeholder" role="status">
+              <span className="team-loading__spinner" aria-hidden />
+              Loading role…
+            </div>
+          ) : (
+            <>
+              <header className="discord-roles__editor-head">
+                <div className="discord-roles__title-row">
+                  <span
+                    className="discord-roles__dot discord-roles__dot--lg"
+                    style={{ background: roleColor(selectedRole?.slug ?? '') }}
+                    aria-hidden
+                  />
+                  <span className="discord-roles__role-icon" aria-hidden>
+                    <RoleIcon size={18} />
+                  </span>
+                  <input
+                    className="discord-roles__name-input"
+                    value={name}
+                    onChange={(e) => {
+                      setName(e.target.value);
+                      setDirty(true);
+                    }}
+                    placeholder="Role name"
+                    aria-label="Role name"
+                  />
+                </div>
+
+                {selectedRole ? (
+                  <p className="discord-roles__meta">
+                    <span>{selectedRole.userCount} member{selectedRole.userCount === 1 ? '' : 's'}</span>
+                    <span className="discord-roles__meta-sep" aria-hidden>·</span>
+                    <span>{permissionIds.length} of {totalPermissions} permissions</span>
+                    {selectedRole.isSystem ? (
+                      <>
+                        <span className="discord-roles__meta-sep" aria-hidden>·</span>
+                        <span className="team-badge team-badge--system">System role</span>
+                      </>
+                    ) : null}
+                  </p>
                 ) : null}
-                {selectedId && !creating ? (
-                  <button type="button" className="discord-roles__foot-btn" onClick={cloneRole}>
-                    <Copy size={14} aria-hidden />
-                    Clone role
+              </header>
+
+              <div className="discord-roles__editor-body">
+                <section className="discord-roles__section">
+                  <h3 className="discord-roles__section-title">Description</h3>
+                  <textarea
+                    className="discord-roles__field--textarea"
+                    rows={3}
+                    value={description}
+                    onChange={(e) => {
+                      setDescription(e.target.value);
+                      setDirty(true);
+                    }}
+                    placeholder="What is this role for?"
+                  />
+                </section>
+
+                <section className="discord-roles__section">
+                  <div className="discord-roles__section-head">
+                    <div>
+                      <h3 className="discord-roles__section-title">Permissions</h3>
+                      <p className="discord-roles__section-desc">
+                        Permissions assigned to members with this role.
+                      </p>
+                    </div>
+                    <button type="button" className="btn btn-primary account-btn-sm" onClick={openEditPermissions}>
+                      Manage permissions
+                    </button>
+                  </div>
+
+                  {groupedPermissions.length === 0 ? (
+                    <p className="discord-roles__section-desc">No permissions assigned yet.</p>
+                  ) : (
+                    <div className="discord-roles__perm-summary">
+                      {groupedPermissions.map(([module, ids]) => (
+                        <div key={module} className="discord-role-detail__module">
+                          <h4 className="discord-role-detail__module-title">{module}</h4>
+                          <div className="discord-role-detail__chips">
+                            {ids.map((id) => (
+                              <span key={id} className="team-perm-chip" title={id}>
+                                {permissionLookup.get(id)?.name ?? id}
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </section>
+              </div>
+
+              <footer className="discord-roles__editor-foot">
+                <div className="discord-roles__foot-actions">
+                  {selectedRole && !selectedRole.isSystem ? (
+                    <button
+                      type="button"
+                      className="discord-roles__foot-btn discord-roles__foot-btn--danger"
+                      disabled
+                      title="Reassign members before deleting"
+                    >
+                      <Trash2 size={14} aria-hidden />
+                      Delete role
+                    </button>
+                  ) : null}
+                  {selectedRole ? (
+                    <button type="button" className="discord-roles__foot-btn" onClick={cloneRole}>
+                      <Copy size={14} aria-hidden />
+                      Clone role
+                    </button>
+                  ) : null}
+                </div>
+                <div className="discord-roles__foot-save">
+                  {dirty ? (
+                    <span className="discord-roles__unsaved">Careful — you have unsaved changes!</span>
+                  ) : null}
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    onClick={saveDisplay}
+                    disabled={saving || !name.trim() || !dirty}
+                  >
+                    {saving ? 'Saving…' : 'Save changes'}
                   </button>
-                ) : null}
-              </div>
-              <div className="discord-roles__foot-save">
-                {dirty ? (
-                  <span className="discord-roles__unsaved">Careful — you have unsaved changes!</span>
-                ) : null}
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  onClick={saveRole}
-                  disabled={saving || !name.trim() || (!dirty && !creating)}
-                >
-                  {saving ? 'Saving…' : 'Save changes'}
-                </button>
-              </div>
-            </footer>
-          </>
-        )}
+                </div>
+              </footer>
+            </>
+          )}
+        </div>
       </div>
-    </div>
+
+      {wizardMode ? (
+        <CreateRoleWizard
+          mode={wizardMode}
+          initialName={wizardMode === 'edit' ? name : ''}
+          initialDescription={wizardMode === 'edit' ? description : ''}
+          initialIcon={wizardMode === 'edit' ? icon : 'shield'}
+          initialPermissionIds={wizardMode === 'edit' ? permissionIds : []}
+          modules={modules}
+          totalPermissions={totalPermissions}
+          onClose={closeWizard}
+          onComplete={handleWizardComplete}
+        />
+      ) : null}
+    </>
   );
 }

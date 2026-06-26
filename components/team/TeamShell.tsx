@@ -15,10 +15,12 @@ const NAV = [
 export default function TeamShell({
   title,
   subtitle,
+  flush,
   children,
 }: {
   title: string;
   subtitle?: string;
+  flush?: boolean;
   children: React.ReactNode;
 }) {
   const pathname = usePathname() ?? '';
@@ -28,6 +30,7 @@ export default function TeamShell({
     <div className="team-page">
       <div className="team-layout">
         <aside className="team-sidebar" aria-label="Team management navigation">
+          <p className="team-sidebar__eyebrow">Organization</p>
           <h1 className="team-sidebar__title">Team</h1>
           <nav>
             <ul className="team-nav__list" role="list">
@@ -55,7 +58,7 @@ export default function TeamShell({
             <h2 className="team-main__title">{title}</h2>
             {subtitle ? <p className="team-main__subtitle">{subtitle}</p> : null}
           </header>
-          <div className="team-main__body">{children}</div>
+          <div className={`team-main__body${flush ? ' team-main__body--flush' : ''}`}>{children}</div>
         </main>
       </div>
     </div>

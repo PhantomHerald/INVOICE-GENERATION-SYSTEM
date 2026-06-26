@@ -27,19 +27,24 @@ export async function getCurrentContext(): Promise<CurrentContext | null> {
   const session = await getSessionClaims();
   if (!session) return null;
 
-  const user = await prisma.user.findUnique({
-    where: { id: session.sub },
-    include: {
-      memberships: {
-        take: 1,
-        orderBy: { createdAt: 'asc' },
-        include: { workspace: true },
+  try {
+    const user = await prisma.user.findUnique({
+      where: { id: session.sub },
+      include: {
+        memberships: {
+          take: 1,
+          orderBy: { createdAt: 'asc' },
+          include: { workspace: true },
+        },
       },
-    },
-  });
+    });
 
-  if (!user) return null;
+    if (!user) return null;
 
-  const workspace = user.memberships[0]?.workspace ?? null;
-  return { user, workspace };
+    const workspace = user.memberships[0]?.workspace ?? null;
+    return { user, workspace };
+  } catch (error) {
+    console.error('[getCurrentContext] failed:', error);
+    return null;
+  }
 }

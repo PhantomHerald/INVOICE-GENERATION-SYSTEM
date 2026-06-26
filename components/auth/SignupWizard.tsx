@@ -3,6 +3,7 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { requestAuthMeRefresh } from '@/lib/auth/authMeClient';
 import {
   ArrowLeft,
   ArrowRight,
@@ -1243,6 +1244,7 @@ async function requestEmailOtp(): Promise<boolean> {
                 onClick={() => {
                   router.push('/');
                   router.refresh();
+                  requestAuthMeRefresh();
                 }}
               >
                 Continue to dashboard <ArrowRight size={16} />

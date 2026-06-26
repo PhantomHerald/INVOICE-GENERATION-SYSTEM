@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { ensureSystemRolesExist } from '@/lib/rbac/bootstrap';
+import { markWorkspaceBootstrapped } from '@/lib/rbac/bootstrapCache';
 import { requirePermission } from '@/lib/auth/requirePermission';
 
 /** Force-provision system roles and permissions for the current organization. */
@@ -10,6 +11,7 @@ export async function POST() {
 
   try {
     await ensureSystemRolesExist(prisma, auth.ctx.workspaceId);
+    markWorkspaceBootstrapped(auth.ctx.workspaceId);
   } catch (error) {
     console.error('[api/roles/sync] failed:', error);
     return NextResponse.json(

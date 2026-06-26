@@ -13,8 +13,6 @@ import {
   Settings2,
   HelpCircle,
   LogOut,
-  LogIn,
-  UserPlus,
   BarChart3,
   PanelLeft,
   UserCog,
@@ -53,6 +51,7 @@ export default function Sidebar({
   onCloseMobile,
   authMe,
   setAuthMe,
+  sessionActive = true,
 }: {
   collapsed: boolean;
   onToggleCollapsed: () => void;
@@ -61,6 +60,7 @@ export default function Sidebar({
   onCloseMobile: () => void;
   authMe: AuthMeClientState;
   setAuthMe: Dispatch<SetStateAction<AuthMeClientState>>;
+  sessionActive?: boolean;
 }) {
   const pathname = usePathname();
   const router   = useRouter();
@@ -81,13 +81,13 @@ export default function Sidebar({
     authMe?.isFullAccessAdmin === true ||
     qualifiesForFullAccess(authMe?.membershipRole ?? null, roles);
 
-  const showMainNavigation = authMe?.authenticated !== false;
-  const visibleMenuItems = showMainNavigation ? menuItems : [];
+  // Middleware guarantees a session on every page that renders this sidebar.
+  const visibleMenuItems = sessionActive ? menuItems : [];
 
   const canSee = (permission?: string) => {
     if (!permission) return true;
-    if (authMe === null) return true;
-    if (!authMe?.authenticated) return false;
+    if (!sessionActive) return false;
+    if (authMe === null || !authMe.authenticated) return true;
     if (isFullAccessAdmin) return true;
     return permissions.includes(permission);
   };
@@ -239,7 +239,7 @@ export default function Sidebar({
             </li>
 
             {/* Logout — authenticated users (or loading behind auth middleware) */}
-            {authMe?.authenticated !== false && (
+            {sessionActive && (
               <li className="sidebar-nav__item">
                 <button
                   type="button"
@@ -253,38 +253,6 @@ export default function Sidebar({
                   <span className="nav-link__label">Logout</span>
                 </button>
               </li>
-            )}
-
-            {/* Auth links — only when session is explicitly absent */}
-            {authMe?.authenticated === false && (
-              <>
-                <li className="sidebar-nav__item">
-                  <Link
-                    href="/login"
-                    className="nav-link"
-                    title={railCollapsed ? 'Sign in' : undefined}
-                    onClick={() => { if (isMobile) onCloseMobile(); }}
-                  >
-                    <span className="nav-icon-wrap" aria-hidden>
-                      <LogIn size={iconSize} strokeWidth={1.85} />
-                    </span>
-                    <span className="nav-link__label">Sign in</span>
-                  </Link>
-                </li>
-                <li className="sidebar-nav__item">
-                  <Link
-                    href="/signup"
-                    className="nav-link nav-link--cta"
-                    title={railCollapsed ? 'Sign up' : undefined}
-                    onClick={() => { if (isMobile) onCloseMobile(); }}
-                  >
-                    <span className="nav-icon-wrap" aria-hidden>
-                      <UserPlus size={iconSize} strokeWidth={1.85} />
-                    </span>
-                    <span className="nav-link__label">Sign up</span>
-                  </Link>
-                </li>
-              </>
             )}
           </ul>
         </nav>

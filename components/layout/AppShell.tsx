@@ -13,6 +13,16 @@ import type { AuthMeClientState } from '@/lib/auth/authMeClient';
 import { AUTH_ME_REFRESH_EVENT } from '@/lib/auth/authMeClient';
 import { usePathname } from 'next/navigation';
 
+async function fetchAuthMe(): Promise<AuthMeClientState | null> {
+  try {
+    const res = await fetch('/api/auth/me', { cache: 'no-store', credentials: 'same-origin' });
+    if (!res.ok) return null;
+    return (await res.json()) as AuthMeClientState;
+  } catch {
+    return null;
+  }
+}
+
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const isAuthRoute = pathname === '/login' || pathname.startsWith('/signup');
@@ -20,6 +30,19 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
   const [authMe, setAuthMe] = useState<AuthMeClientState>(null);
+
+  const refreshAuthMe = useCallback(async () => {
+    const data = await fetchAuthMe();
+    if (!data) return;
+    if (data.authenticated === true) {
+      setAuthMe(data);
+      return;
+    }
+    // Protected pages are gated by middleware — don't flip to guest on API hiccups
+    if (isAuthRoute) {
+      setAuthMe(data);
+    }
+  }, [isAuthRoute]);
 
   useEffect(() => {
     const mq = window.matchMedia('(max-width: 960px)');
@@ -30,36 +53,16 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
-    fetch('/api/auth/me', { cache: 'no-store' })
-      .then(async (r) => {
-        if (!r.ok) return null;
-        return r.json() as Promise<AuthMeClientState>;
-      })
-      .then((data) => {
-        if (data) setAuthMe(data);
-      })
-      .catch(() => {
-        /* keep null — middleware already validated the session */
-      });
-  }, []);
+    refreshAuthMe();
+  }, [refreshAuthMe, pathname]);
 
   useEffect(() => {
-    const refreshAuthMe = () => {
-      fetch('/api/auth/me', { cache: 'no-store' })
-        .then(async (r) => {
-          if (!r.ok) return null;
-          return r.json() as Promise<AuthMeClientState>;
-        })
-        .then((data) => {
-          if (data) setAuthMe(data);
-        })
-        .catch(() => {
-          /* leave current auth state */
-        });
+    const onRefresh = () => {
+      void refreshAuthMe();
     };
-    window.addEventListener(AUTH_ME_REFRESH_EVENT, refreshAuthMe);
-    return () => window.removeEventListener(AUTH_ME_REFRESH_EVENT, refreshAuthMe);
-  }, []);
+    window.addEventListener(AUTH_ME_REFRESH_EVENT, onRefresh);
+    return () => window.removeEventListener(AUTH_ME_REFRESH_EVENT, onRefresh);
+  }, [refreshAuthMe]);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -83,6 +86,8 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     );
   }
 
+  const sessionActive = authMe?.authenticated !== false;
+
   return (
     <PermissionsProvider authMe={authMe}>
       <FinancialAlertNotificationsProvider>
@@ -94,6 +99,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           onCloseMobile={onCloseMobile}
           authMe={authMe}
           setAuthMe={setAuthMe}
+          sessionActive={sessionActive}
         />
         <main className="main-content">
           <Topbar showSidebarToggle={isMobile} onToggleSidebar={onToggleMobileSidebar} authMe={authMe} />
@@ -102,7 +108,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         <Suspense fallback={null}>
           <FinancialActivityFlash />
         </Suspense>
-        <GlobalFinancialAlertSubscriber enabled={Boolean(authMe?.authenticated)} />
+        <GlobalFinancialAlertSubscriber enabled={sessionActive} />
       </FinancialAlertNotificationsProvider>
     </PermissionsProvider>
   );

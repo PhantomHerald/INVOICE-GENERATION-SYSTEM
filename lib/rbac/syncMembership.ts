@@ -1,5 +1,4 @@
 import type { MembershipRole, PrismaClient } from '@prisma/client';
-import { bootstrapOrganizationRbac } from '@/lib/rbac/bootstrap';
 
 type Tx = Omit<
   PrismaClient,
@@ -18,8 +17,6 @@ export async function syncMembershipRbac(
   userId: string,
   workspaceId: string,
 ) {
-  await bootstrapOrganizationRbac(client, workspaceId, userId);
-
   const membership = await client.workspaceMember.findUnique({
     where: { userId_workspaceId: { userId, workspaceId } },
   });

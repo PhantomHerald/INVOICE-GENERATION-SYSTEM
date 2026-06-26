@@ -1,6 +1,5 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { ensureSystemRolesExist } from '@/lib/rbac/bootstrap';
 import { requirePermission, writeAuditLog } from '@/lib/auth/requirePermission';
 
 function slugify(name: string) {
@@ -15,12 +14,6 @@ function slugify(name: string) {
 export async function GET() {
   const auth = await requirePermission('roles.view');
   if (!auth.ok) return auth.response;
-
-  try {
-    await ensureSystemRolesExist(prisma, auth.ctx.workspaceId);
-  } catch (error) {
-    console.error('[api/roles] ensureSystemRolesExist failed:', error);
-  }
 
   const roles = await prisma.role.findMany({
     where: { workspaceId: auth.ctx.workspaceId },
@@ -40,6 +33,7 @@ export async function GET() {
       name: r.name,
       slug: r.slug,
       description: r.description,
+      icon: r.icon,
       isSystem: r.isSystem,
       userCount: r._count.userRoles,
       permissionCount: r._count.permissions,
@@ -60,6 +54,7 @@ export async function POST(request: Request) {
   const body = await request.json().catch(() => null);
   const name = String(body?.name ?? '').trim();
   const description = String(body?.description ?? '').trim() || null;
+  const icon = typeof body?.icon === 'string' ? body.icon.trim() || null : null;
   const permissionIds = Array.isArray(body?.permissionIds)
     ? body.permissionIds.map(String)
     : [];
@@ -80,6 +75,7 @@ export async function POST(request: Request) {
       name,
       slug,
       description,
+      icon,
       isSystem: false,
       permissions: {
         create: permissionIds.map((permissionId) => ({ permissionId })),

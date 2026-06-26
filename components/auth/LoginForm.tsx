@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { requestAuthMeRefresh } from '@/lib/auth/authMeClient';
 import { ArrowLeft, Check, Loader2, Lock, X } from 'lucide-react';
 import './auth-pages.css';
 
@@ -223,6 +224,7 @@ export default function LoginForm() {
       }
       router.push('/');
       router.refresh();
+      requestAuthMeRefresh();
     } catch {
       setError('Network error');
     } finally {

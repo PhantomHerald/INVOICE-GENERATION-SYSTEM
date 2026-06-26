@@ -1,8 +1,9 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { Plus, Search, UserPlus } from 'lucide-react';
+import { Mail, Plus, Search, UserCheck, UserPlus, Users } from 'lucide-react';
 import InviteUserModal from './InviteUserModal';
+import { memberAvatarStyle } from './teamUtils';
 
 type Member = {
   id: string;
@@ -29,6 +30,14 @@ function memberInitials(m: Pick<Member, 'firstName' | 'lastName' | 'email'>): st
 
 function memberName(m: Pick<Member, 'firstName' | 'lastName'>): string {
   return [m.firstName.trim(), m.lastName.trim()].filter(Boolean).join(' ') || 'User';
+}
+
+function formatJoined(date: string): string {
+  return new Date(date).toLocaleDateString(undefined, {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  });
 }
 
 export default function TeamMembersSection() {
@@ -62,16 +71,31 @@ export default function TeamMembersSection() {
     <>
       <div className="team-metrics">
         <div className="team-metric">
-          <span className="team-metric__label">Team members</span>
-          <span className="team-metric__value">{stats.total}</span>
+          <span className="team-metric__icon team-metric__icon--blue" aria-hidden>
+            <Users size={16} strokeWidth={1.75} />
+          </span>
+          <div className="team-metric__content">
+            <span className="team-metric__label">Team members</span>
+            <span className="team-metric__value">{stats.total}</span>
+          </div>
         </div>
         <div className="team-metric">
-          <span className="team-metric__label">Active</span>
-          <span className="team-metric__value">{stats.active}</span>
+          <span className="team-metric__icon team-metric__icon--green" aria-hidden>
+            <UserCheck size={16} strokeWidth={1.75} />
+          </span>
+          <div className="team-metric__content">
+            <span className="team-metric__label">Active</span>
+            <span className="team-metric__value">{stats.active}</span>
+          </div>
         </div>
         <div className="team-metric">
-          <span className="team-metric__label">Pending invites</span>
-          <span className="team-metric__value">{stats.pendingInvites}</span>
+          <span className="team-metric__icon team-metric__icon--amber" aria-hidden>
+            <Mail size={16} strokeWidth={1.75} />
+          </span>
+          <div className="team-metric__content">
+            <span className="team-metric__label">Pending invites</span>
+            <span className="team-metric__value">{stats.pendingInvites}</span>
+          </div>
         </div>
       </div>
 
@@ -96,59 +120,78 @@ export default function TeamMembersSection() {
               aria-label="Search team members"
             />
           </div>
-          <button type="button" className="btn btn-primary" onClick={() => setInviteOpen(true)}>
+          <button type="button" className="btn btn-primary team-toolbar__cta" onClick={() => setInviteOpen(true)}>
             <UserPlus size={16} strokeWidth={1.75} aria-hidden />
             Invite user
           </button>
         </div>
 
         {loading ? (
-          <div className="team-loading">Loading team directory…</div>
+          <div className="team-loading" role="status">
+            <span className="team-loading__spinner" aria-hidden />
+            Loading team directory…
+          </div>
         ) : members.length === 0 ? (
           <div className="team-empty">
+            <div className="team-empty__icon" aria-hidden>
+              <Users size={22} strokeWidth={1.5} />
+            </div>
             <p className="team-empty__title">No team members found</p>
-            <p className="team-empty__text">Invite colleagues to collaborate in your organization workspace.</p>
-            <button type="button" className="btn btn-primary" onClick={() => setInviteOpen(true)}>
-              <Plus size={16} aria-hidden />
-              Invite first member
-            </button>
+            <p className="team-empty__text">
+              {q
+                ? 'Try a different search term or clear the filter.'
+                : 'Invite colleagues to collaborate in your organization workspace.'}
+            </p>
+            {!q ? (
+              <button type="button" className="btn btn-primary" onClick={() => setInviteOpen(true)}>
+                <Plus size={16} aria-hidden />
+                Invite first member
+              </button>
+            ) : null}
           </div>
         ) : (
           <div className="team-panel__body">
             <div className="team-member-list">
-              {members.map((m) => (
-                <article key={m.id} className="team-member-row">
-                  <div className="team-member-row__avatar" aria-hidden>
-                    {memberInitials(m)}
-                  </div>
-                  <div>
-                    <p className="team-member-row__name">{memberName(m)}</p>
-                    <p className="team-member-row__email">{m.email}</p>
-                    {(m.department || m.position) && (
-                      <p className="team-member-row__detail">
-                        {[m.department, m.position].filter(Boolean).join(' · ')}
-                      </p>
-                    )}
-                  </div>
-                  <div className="team-member-row__aside">
-                    <div className="team-member-row__roles">
-                      {m.roles.length === 0 ? (
-                        <span className="team-badge">Unassigned</span>
-                      ) : (
-                        m.roles.map((r) => (
-                          <span key={r.id} className="team-role-chip">
-                            {r.name}
-                          </span>
-                        ))
+              {members.map((m) => {
+                const avatar = memberAvatarStyle(m.email || m.userId);
+                return (
+                  <article key={m.id} className="team-member-row">
+                    <div
+                      className="team-member-row__avatar"
+                      style={{ background: avatar.background, color: avatar.color, borderColor: 'transparent' }}
+                      aria-hidden
+                    >
+                      {memberInitials(m)}
+                    </div>
+                    <div className="team-member-row__main">
+                      <p className="team-member-row__name">{memberName(m)}</p>
+                      <p className="team-member-row__email">{m.email}</p>
+                      {(m.department || m.position) && (
+                        <p className="team-member-row__detail">
+                          {[m.department, m.position].filter(Boolean).join(' · ')}
+                        </p>
                       )}
                     </div>
-                    <span className={`team-badge team-badge--${m.status.toLowerCase()}`}>{m.status}</span>
-                    <span className="team-member-row__date">
-                      Joined {new Date(m.joinedAt).toLocaleDateString()}
-                    </span>
-                  </div>
-                </article>
-              ))}
+                    <div className="team-member-row__aside">
+                      <div className="team-member-row__roles">
+                        {m.roles.length === 0 ? (
+                          <span className="team-badge team-badge--muted">Unassigned</span>
+                        ) : (
+                          m.roles.map((r) => (
+                            <span key={r.id} className="team-role-chip">
+                              {r.name}
+                            </span>
+                          ))
+                        )}
+                      </div>
+                      <div className="team-member-row__status-row">
+                        <span className={`team-badge team-badge--${m.status.toLowerCase()}`}>{m.status}</span>
+                        <span className="team-member-row__date">Joined {formatJoined(m.joinedAt)}</span>
+                      </div>
+                    </div>
+                  </article>
+                );
+              })}
             </div>
           </div>
         )}

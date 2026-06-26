@@ -27,6 +27,7 @@ export async function GET(_request: Request, { params }: Ctx) {
       name: role.name,
       slug: role.slug,
       description: role.description,
+      icon: role.icon,
       isSystem: role.isSystem,
       userCount: role._count.userRoles,
       permissionIds: role.permissions.map((p) => p.permissionId),
@@ -52,11 +53,12 @@ export async function PATCH(request: Request, { params }: Ctx) {
   const name = body?.name !== undefined ? String(body.name).trim() : undefined;
   const description =
     body?.description !== undefined ? String(body.description).trim() || null : undefined;
+  const icon = body?.icon !== undefined ? String(body.icon).trim() || null : undefined;
   const permissionIds = Array.isArray(body?.permissionIds)
     ? body.permissionIds.map(String)
     : null;
 
-  if (permissionIds && !auth.ctx.permissions.includes('permissions.assign')) {
+  if (permissionIds && !auth.ctx.isFullAccessAdmin && !auth.ctx.permissions.includes('permissions.assign')) {
     return NextResponse.json({ message: 'Forbidden', permission: 'permissions.assign' }, { status: 403 });
   }
 
@@ -72,6 +74,7 @@ export async function PATCH(request: Request, { params }: Ctx) {
       data: {
         ...(name ? { name } : {}),
         ...(description !== undefined ? { description } : {}),
+        ...(icon !== undefined ? { icon } : {}),
       },
     });
     if (permissionIds) {

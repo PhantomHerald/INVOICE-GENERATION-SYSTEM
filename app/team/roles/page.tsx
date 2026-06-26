@@ -8,6 +8,7 @@ export default function TeamRolesPage() {
       <TeamShell
         title="Roles"
         subtitle="Use roles to group permissions and assign them to your team."
+        flush
       >
         <TeamRolesSection />
       </TeamShell>

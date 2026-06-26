@@ -1,6 +1,7 @@
 import type { PrismaClient } from '@prisma/client';
 import { PERMISSION_CATALOG, ALL_PERMISSION_IDS } from '@/lib/rbac/permissionCatalog';
 import { SYSTEM_ROLE_TEMPLATES, permissionsForTemplate } from '@/lib/rbac/defaultRoles';
+import { isCatalogSeeded, markCatalogSeeded } from '@/lib/rbac/bootstrapCache';
 
 type Tx = Omit<
   PrismaClient,
@@ -8,6 +9,14 @@ type Tx = Omit<
 >;
 
 export async function seedPermissionCatalog(client: Tx | PrismaClient) {
+  if (isCatalogSeeded()) return;
+
+  const count = await client.permission.count();
+  if (count >= PERMISSION_CATALOG.length) {
+    markCatalogSeeded();
+    return;
+  }
+
   for (const p of PERMISSION_CATALOG) {
     await client.permission.upsert({
       where: { id: p.id },
@@ -26,6 +35,7 @@ export async function seedPermissionCatalog(client: Tx | PrismaClient) {
       },
     });
   }
+  markCatalogSeeded();
 }
 
 /** Keep the owner role synced with every permission in the catalog. */
@@ -33,11 +43,15 @@ export async function ensureOwnerRoleHasAllPermissions(
   client: Tx | PrismaClient,
   workspaceId: string,
 ) {
-  await seedPermissionCatalog(client);
   const ownerRole = await client.role.findFirst({
     where: { workspaceId, slug: 'owner' },
+    include: { _count: { select: { permissions: true } } },
   });
   if (!ownerRole) return;
+
+  if (ownerRole._count.permissions >= ALL_PERMISSION_IDS.length) return;
+
+  await seedPermissionCatalog(client);
 
   const existing = await client.rolePermission.findMany({
     where: { roleId: ownerRole.id },
@@ -58,6 +72,11 @@ export async function ensureSystemRolesExist(
   client: Tx | PrismaClient,
   workspaceId: string,
 ) {
+  const existingCount = await client.role.count({ where: { workspaceId } });
+  if (existingCount >= SYSTEM_ROLE_TEMPLATES.length) {
+    return;
+  }
+
   await seedPermissionCatalog(client);
 
   for (const template of SYSTEM_ROLE_TEMPLATES) {
@@ -71,15 +90,6 @@ export async function ensureSystemRolesExist(
           workspaceId,
           name: template.name,
           slug: template.slug,
-          description: template.description,
-          isSystem: true,
-        },
-      });
-    } else {
-      await client.role.update({
-        where: { id: role.id },
-        data: {
-          name: template.name,
           description: template.description,
           isSystem: true,
         },

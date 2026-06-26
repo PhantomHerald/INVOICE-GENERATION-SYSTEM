@@ -2,9 +2,7 @@ import { headers } from 'next/headers';
 import type { User, Workspace } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { getCurrentContext } from '@/lib/auth/getCurrentUser';
-import { bootstrapOrganizationRbac } from '@/lib/rbac/bootstrap';
 import { loadUserAuthorization } from '@/lib/rbac/loadPermissions';
-import { syncMembershipRbac } from '@/lib/rbac/syncMembership';
 import { qualifiesForFullAccess } from '@/lib/rbac/adminAccess';
 import { ALL_PERMISSION_IDS } from '@/lib/rbac/permissionCatalog';
 import { isLegacyAdminRole } from '@/lib/auth/legacyAuthContext';
@@ -26,13 +24,6 @@ export async function getAuthorizedContext(): Promise<AuthorizedContext | null> 
   if (!base?.workspace) return null;
 
   const workspaceId = base.workspace.id;
-
-  try {
-    await bootstrapOrganizationRbac(prisma, workspaceId, base.user.id);
-    await syncMembershipRbac(prisma, base.user.id, workspaceId);
-  } catch (error) {
-    console.error('[getAuthorizedContext] RBAC bootstrap failed:', error);
-  }
 
   let permissions: string[] = [];
   let roles: RoleSummary[] = [];

@@ -1,15 +1,34 @@
 import { NextResponse } from 'next/server';
 import { getAuthorizedContext } from '@/lib/auth/getAuthorizedContext';
-import { getCurrentContext } from '@/lib/auth/getCurrentUser';
+import { getSessionClaims, getCurrentContext } from '@/lib/auth/getCurrentUser';
 import { getUserExtras } from '@/lib/account/mockStore';
 import { ALL_PERMISSION_IDS } from '@/lib/rbac/permissionCatalog';
+import { ensureWorkspaceRbacOnce } from '@/lib/rbac/ensureWorkspaceRbac';
 import { prisma } from '@/lib/prisma';
 
 export async function GET() {
   try {
-    const ctx = await getCurrentContext();
-    if (!ctx) {
+    const session = await getSessionClaims();
+    if (!session?.sub) {
       return NextResponse.json({ authenticated: false });
+    }
+
+    let ctx = await getCurrentContext();
+    if (!ctx) {
+      const user = await prisma.user.findUnique({
+        where: { id: session.sub },
+        include: {
+          memberships: {
+            take: 1,
+            orderBy: { createdAt: 'asc' },
+            include: { workspace: true },
+          },
+        },
+      });
+      if (!user) {
+        return NextResponse.json({ authenticated: false });
+      }
+      ctx = { user, workspace: user.memberships[0]?.workspace ?? null };
     }
 
     const extras = getUserExtras(ctx.user.id);
@@ -32,6 +51,14 @@ export async function GET() {
     let organization: { id: string; name: string } | null = ctx.workspace
       ? { id: ctx.workspace.id, name: ctx.workspace.name }
       : null;
+
+    if (ctx.workspace?.id) {
+      try {
+        await ensureWorkspaceRbacOnce(prisma, ctx.workspace.id, ctx.user.id);
+      } catch (error) {
+        console.error('[auth/me] RBAC bootstrap failed:', error);
+      }
+    }
 
     try {
       const auth = await getAuthorizedContext();
