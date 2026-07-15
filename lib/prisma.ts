@@ -1,6 +1,9 @@
+import { AsyncLocalStorage } from 'async_hooks';
 import { PrismaClient } from '@prisma/client';
 import { isRetryableDbError } from '@/lib/db/connectionError';
 import { normalizeDatabaseUrl } from '@/lib/db/normalizeDatabaseUrl';
+
+const inTransaction = new AsyncLocalStorage<boolean>();
 
 function sleep(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -34,6 +37,10 @@ function createPrismaBundle(): PrismaBundle {
   const extended = base.$extends({
     query: {
       async $allOperations({ args, query }) {
+        if (inTransaction.getStore()) {
+          return query(args);
+        }
+
         const maxAttempts = 6;
         for (let attempt = 1; attempt <= maxAttempts; attempt++) {
           try {
@@ -57,6 +64,25 @@ function createPrismaBundle(): PrismaBundle {
   return { base, extended };
 }
 
+function createExportablePrisma(bundle: PrismaBundle): PrismaClient {
+  const client = bundle.extended as unknown as PrismaClient;
+  const runTransaction = client.$transaction.bind(client);
+
+  return new Proxy(client, {
+    get(target, prop, receiver) {
+      if (prop === '$transaction') {
+        return (
+          arg: Parameters<PrismaClient['$transaction']>[0],
+          options?: Parameters<PrismaClient['$transaction']>[1],
+        ) => inTransaction.run(true, () => runTransaction(arg, options));
+      }
+
+      const value = Reflect.get(target, prop, receiver);
+      return typeof value === 'function' ? value.bind(target) : value;
+    },
+  }) as PrismaClient;
+}
+
 const globalForPrisma = globalThis as unknown as {
   prismaBundle?: PrismaBundle;
   prismaConnectPromise?: Promise<void>;
@@ -66,7 +92,7 @@ const bundle = globalForPrisma.prismaBundle ?? createPrismaBundle();
 globalForPrisma.prismaBundle = bundle;
 
 // Cast keeps existing `prisma: PrismaClient` helper signatures unchanged.
-export const prisma = bundle.extended as unknown as PrismaClient;
+export const prisma = createExportablePrisma(bundle);
 
 if (!globalForPrisma.prismaConnectPromise) {
   globalForPrisma.prismaConnectPromise = ensureConnected(bundle.base);

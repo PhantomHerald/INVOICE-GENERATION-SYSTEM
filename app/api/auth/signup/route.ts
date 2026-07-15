@@ -8,8 +8,13 @@ import { prisma } from '@/lib/prisma';
 import { AUTH_COOKIE } from '@/lib/auth/constants';
 import { isValidEmail } from '@/lib/auth/email';
 import { createSessionToken } from '@/lib/auth/session';
-import { consumeSignupEmailVerification } from '@/lib/auth/otpStore';
-import { bootstrapOrganizationRbac } from '@/lib/rbac/bootstrap';
+import {
+  consumeSignupEmailVerification,
+  isSignupEmailVerified,
+} from '@/lib/auth/otpStore';
+import { bootstrapOrganizationRbac, seedPermissionCatalog } from '@/lib/rbac/bootstrap';
+
+const SIGNUP_TRANSACTION_OPTIONS = { maxWait: 10_000, timeout: 30_000 };
 
 const ALLOWED_LOGO_EXT = new Set(['.png', '.jpg', '.jpeg', '.webp', '.gif', '.svg']);
 const MAX_LOGO_BYTES = 5 * 1024 * 1024;
@@ -98,7 +103,9 @@ export async function POST(request: Request) {
     });
     await bootstrapOrganizationRbac(tx, newWorkspace.id, newUser.id);
     return { userId: newUser.id, workspaceId: newWorkspace.id };
-  });
+  }, SIGNUP_TRANSACTION_OPTIONS);
+
+  await consumeSignupEmailVerification(email);
 
   const logoFile = logo && typeof logo === 'object' && 'arrayBuffer' in logo ? (logo as File) : null;
   if (logoFile && logoFile.size > 0 && logoFile.size <= MAX_LOGO_BYTES) {

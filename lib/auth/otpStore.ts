@@ -67,6 +67,20 @@ export async function markSignupEmailVerified(email: string, ttlMs: number): Pro
   });
 }
 
+export async function isSignupEmailVerified(email: string): Promise<boolean> {
+  const normalizedEmail = normalizeEmail(email);
+  const row = await signupOtpVerification.findUnique({
+    where: { email: normalizedEmail },
+    select: { verifiedUntil: true },
+  });
+
+  if (!row?.verifiedUntil || Date.now() > row.verifiedUntil.getTime()) {
+    return false;
+  }
+
+  return true;
+}
+
 export async function consumeSignupEmailVerification(email: string): Promise<boolean> {
   const normalizedEmail = normalizeEmail(email);
   const row = await signupOtpVerification.findUnique({
