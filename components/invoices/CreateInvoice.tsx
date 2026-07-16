@@ -1,11 +1,17 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { FileText, Send } from 'lucide-react';
 import './CreateInvoice.css';
 import DatePicker from '@/components/ui/DatePicker';
+import SearchableSelect from '@/components/ui/SearchableSelect';
 import { getCurrencySymbol } from '@/lib/currencyDisplay';
+import {
+  CURRENCIES,
+  getCurrency,
+  type CurrencyCode,
+} from '@/shared/constants/currencies';
 
 type ClientParams = {
   id: string;
@@ -49,6 +55,10 @@ export default function CreateInvoice({
   const router = useRouter();
   const [invoiceNumber, setInvoiceNumber] = useState('INV-345442-000');
   const [clientId, setClientId] = useState('');
+  const [clientOptions, setClientOptions] = useState<ClientParams[]>(clients);
+  const [clientsLoaded, setClientsLoaded] = useState(false);
+  const [clientsLoading, setClientsLoading] = useState(false);
+  const [clientsError, setClientsError] = useState<string | null>(null);
   const [issueDate, setIssueDate] = useState<string>(
     new Date().toISOString().slice(0, 10),
   );
@@ -60,7 +70,7 @@ export default function CreateInvoice({
   const [taxRate, setTaxRate] = useState(0);
   const [notes, setNotes] = useState(PROFORMA_NOTE);
   const [invoiceType, setInvoiceType] = useState<InvoiceType>('PROFORMA');
-  const [currency, setCurrency] = useState('USD');
+  const [currency, setCurrency] = useState<CurrencyCode>('USD');
   const [estimatedDeliveryDate, setEstimatedDeliveryDate] = useState<string>('');
   const [paymentTerms, setPaymentTerms] = useState('');
   const [amountPaid, setAmountPaid] = useState(0);
@@ -79,7 +89,81 @@ export default function CreateInvoice({
     setPaymentTerms('');
   };
 
-  const selectedClient = clients.find((c) => c.id === clientId) ?? null;
+  const loadClients = useCallback(async (force = false) => {
+    if ((!force && clientsLoaded) || clientsLoading) return;
+    setClientsLoading(true);
+    setClientsError(null);
+    try {
+      const response = await fetch('/api/clients');
+      const data = (await response.json().catch(() => null)) as
+        | ClientParams[]
+        | { message?: string }
+        | null;
+      if (!response.ok || !Array.isArray(data)) {
+        throw new Error(
+          data && !Array.isArray(data) && data.message
+            ? data.message
+            : 'Failed to load customers',
+        );
+      }
+      setClientOptions(data);
+      setClientsLoaded(true);
+    } catch (error) {
+      setClientsError(
+        error instanceof Error ? error.message : 'Failed to load customers',
+      );
+    } finally {
+      setClientsLoading(false);
+    }
+  }, [clientsLoaded, clientsLoading]);
+
+  const selectedClient =
+    clientOptions.find((client) => client.id === clientId) ??
+    clients.find((client) => client.id === clientId) ??
+    null;
+
+  const customerSelectOptions = useMemo(
+    () =>
+      clientOptions.map((client) => ({
+        value: client.id,
+        label: client.name,
+        description: client.company || client.email || 'Individual customer',
+        keywords: [client.company, client.email, client.phone, client.address]
+          .filter(Boolean)
+          .join(' '),
+      })),
+    [clientOptions],
+  );
+
+  const currencySelectOptions = useMemo(
+    () =>
+      CURRENCIES.map((item) => ({
+        value: item.code,
+        label: item.code,
+        description: `${item.name} (${item.symbol})`,
+        leading: item.flag,
+        keywords: `${item.name} ${item.symbol}`,
+      })),
+    [],
+  );
+
+  const serviceSelectOptions = useMemo(
+    () => [
+      {
+        value: '',
+        label: 'Custom item…',
+        description: 'Enter a custom description and price',
+        keywords: 'custom manual',
+      },
+      ...services.map((service) => ({
+        value: service.id,
+        label: service.name,
+        description: `${service.category} · ${getCurrencySymbol(currency)}${service.price.toFixed(2)}`,
+        keywords: service.category,
+      })),
+    ],
+    [currency, services],
+  );
 
   const subtotal = useMemo(
     () =>
@@ -287,7 +371,7 @@ export default function CreateInvoice({
         invoiceNumber: string;
         total: number;
       };
-      const clientName = clients.find((c) => c.id === clientId)?.name ?? 'Customer';
+      const clientName = selectedClient?.name ?? 'Customer';
       const next = new URLSearchParams({
         ft_toast: 'invoice_created',
         invoiceId: invoice.id,
@@ -330,14 +414,7 @@ export default function CreateInvoice({
     SALES: 'Sales Invoice',
   };
 
-  const currencyLabel: Record<string, string> = {
-    USD: 'US Dollar (USD)',
-    EUR: 'Euro (EUR)',
-    GBP: 'British Pound (GBP)',
-    GHS: 'Ghanaian Cedi (GHS)',
-    NGN: 'Nigerian Naira (NGN)',
-  };
-
+  const selectedCurrency = getCurrency(currency);
   const previewCurrencySymbol = getCurrencySymbol(currency);
 
   const formattedEstimatedDeliveryDate = estimatedDeliveryDate
@@ -456,19 +533,22 @@ export default function CreateInvoice({
 
               <div className="field-row two">
                 <div className="field">
-                  <label>Customer *</label>
-                  <select
+                  <label htmlFor="invoice-customer">Customer *</label>
+                  <SearchableSelect
+                    id="invoice-customer"
                     value={clientId}
-                    onChange={(e) => setClientId(e.target.value)}
-                    className="field-input"
-                  >
-                    <option value="">Select customer</option>
-                    {clients.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.name} {c.company ? `(${c.company})` : ''}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={setClientId}
+                    options={customerSelectOptions}
+                    placeholder="Select customer"
+                    searchPlaceholder="Search customers"
+                    emptyMessage="No customers found"
+                    loading={clientsLoading}
+                    loadingMessage="Loading customers…"
+                    error={clientsError}
+                    onOpen={() => void loadClients()}
+                    onRetry={() => void loadClients(true)}
+                    ariaLabel="Select customer"
+                  />
                 </div>
                 <div className="field">
                   <label>Billing Address</label>
@@ -489,18 +569,17 @@ export default function CreateInvoice({
 
               <div className="field-row two">
                 <div className="field">
-                  <label>Currency *</label>
-                  <select
+                  <label htmlFor="invoice-currency">Currency *</label>
+                  <SearchableSelect
+                    id="invoice-currency"
                     value={currency}
-                    onChange={(e) => setCurrency(e.target.value)}
-                    className="field-input"
-                  >
-                    <option value="USD">USD - US Dollar</option>
-                    <option value="EUR">EUR - Euro</option>
-                    <option value="GBP">GBP - British Pound</option>
-                  <option value="GHS">GHS - Ghanaian Cedi</option>
-                    <option value="NGN">NGN - Nigerian Naira</option>
-                  </select>
+                    onChange={(value) => setCurrency(value as CurrencyCode)}
+                    options={currencySelectOptions}
+                    placeholder="Select currency"
+                    searchPlaceholder="Search code, name, or symbol"
+                    emptyMessage="No currencies found"
+                    ariaLabel="Select invoice currency"
+                  />
                 </div>
                 <div className="field">
                   <label>
@@ -542,19 +621,18 @@ export default function CreateInvoice({
                 </div>
                 {items.map((item) => (
                   <div key={item.id} className="items-row">
-                    <select
+                    <SearchableSelect
                       value={item.serviceId}
-                      onChange={(e) =>
-                        updateItem(item.id, 'serviceId', e.target.value)
+                      onChange={(value) =>
+                        updateItem(item.id, 'serviceId', value)
                       }
-                    >
-                      <option value="">Custom item…</option>
-                      {services.map((s) => (
-                        <option key={s.id} value={s.id}>
-                          {s.name}
-                        </option>
-                      ))}
-                    </select>
+                      options={serviceSelectOptions}
+                      placeholder="Custom item…"
+                      searchPlaceholder="Search services"
+                      emptyMessage="No services found"
+                      ariaLabel="Select service"
+                      compact
+                    />
                     <input
                       type="number"
                       min={0}
@@ -773,7 +851,12 @@ export default function CreateInvoice({
                 Invoice Number <span>{invoiceNumber}</span>
               </p>
               <p className="preview-sub">
-                Currency <span>{currencyLabel[currency] ?? currency}</span>
+                Currency{' '}
+              <span>
+                {selectedCurrency
+                  ? `${selectedCurrency.name} (${selectedCurrency.code})`
+                  : currency}
+              </span>
               </p>
 
               <div className="preview-columns">

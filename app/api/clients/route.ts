@@ -20,7 +20,14 @@ export async function GET() {
 
     const clients = await prisma.client.findMany({
       where: clientTenantWhere(scope),
-      select: { id: true, name: true, company: true },
+      select: {
+        id: true,
+        name: true,
+        company: true,
+        email: true,
+        phone: true,
+        address: true,
+      },
       orderBy: { name: 'asc' },
     });
 
